@@ -588,9 +588,38 @@ export default function CheckoutModal({ event, onClose, tiers: tiersProp, initia
     </button>
   );
 
+  const goNext = () => {
+    if (step === 2) {
+      const err = validateAttendees();
+      if (err) {
+        toast.error("Check attendee details", { description: err });
+        return;
+      }
+    }
+    if (step === 1) {
+      // A tier and quantity are chosen.
+      trackAddToCart({ items: analyticsItems(), ...analyticsContext });
+    }
+    setStep((s) => Math.min(s + 1, 4));
+  };
+
+  const continueButton = (
+    <button
+      type="button"
+      onClick={goNext}
+      disabled={step === 1 && totalQty === 0}
+      className="flex h-[52px] w-full items-center justify-center gap-2 rounded-full bg-brand text-base font-bold text-white transition-[filter,scale] hover:brightness-90 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40 md:h-auto md:py-3 md:text-sm md:font-semibold"
+    >
+      {step === 1 ? "Continue to details" : isFreeOrder ? "Review registration" : "Continue to payment"}
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+        <path d="M5 12h14M12 5l7 7-7 7" />
+      </svg>
+    </button>
+  );
+
   return (
     <div
-      className="fixed inset-0 z-50 overflow-y-auto bg-ink/45 font-body text-ink backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 overflow-y-auto overscroll-contain bg-ink/45 font-body text-ink backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
       aria-label="Checkout"
@@ -740,7 +769,7 @@ export default function CheckoutModal({ event, onClose, tiers: tiersProp, initia
                                     [String(tier.id)]: stepDown(p[String(tier.id)] || 0, min),
                                   }))
                                 }
-                                className="flex h-9 w-9 items-center justify-center rounded-full border border-line text-muted transition-colors hover:bg-mist"
+                                className="flex h-11 w-11 md:h-9 md:w-9 items-center justify-center rounded-full border border-line text-muted transition-colors hover:bg-mist"
                               >
                                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
                                   <line x1="5" y1="12" x2="19" y2="12" />
@@ -763,7 +792,7 @@ export default function CheckoutModal({ event, onClose, tiers: tiersProp, initia
                                   })
                                 }
                                 disabled={tier.remaining === 0 || atCap}
-                                className="flex h-9 w-9 items-center justify-center rounded-full bg-brand text-white transition-[filter] hover:brightness-90 disabled:cursor-not-allowed disabled:opacity-40"
+                                className="flex h-11 w-11 md:h-9 md:w-9 items-center justify-center rounded-full bg-brand text-white transition-[filter] hover:brightness-90 disabled:cursor-not-allowed disabled:opacity-40"
                               >
                                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
                                   <line x1="12" y1="5" x2="12" y2="19" />
@@ -814,7 +843,7 @@ export default function CheckoutModal({ event, onClose, tiers: tiersProp, initia
                         value={fullName}
                         onChange={(e) => setFullName(e.target.value)}
                         placeholder="Amara Okafor"
-                        className="w-full border border-[#D5DBE5] text-ink rounded-[14px] pl-9 pr-4 py-3.5 text-[15px] focus:outline-none focus-visible:ring-2 focus-visible:ring-brand placeholder:text-faint"
+                        className="w-full border border-[#D5DBE5] text-ink rounded-[14px] pl-9 pr-4 py-3.5 text-base focus:outline-none focus-visible:ring-2 focus-visible:ring-brand placeholder:text-faint"
                       />
                     </div>
                   </div>
@@ -842,7 +871,7 @@ export default function CheckoutModal({ event, onClose, tiers: tiersProp, initia
                           value={email}
                           onChange={(e) => setEmail(e.target.value)}
                           placeholder="amara@email.com"
-                          className="w-full border border-[#D5DBE5] text-ink rounded-[14px] pl-9 pr-4 py-3.5 text-[15px] focus:outline-none focus-visible:ring-2 focus-visible:ring-brand placeholder:text-faint"
+                          className="w-full border border-[#D5DBE5] text-ink rounded-[14px] pl-9 pr-4 py-3.5 text-base focus:outline-none focus-visible:ring-2 focus-visible:ring-brand placeholder:text-faint"
                         />
                       </div>
                     </div>
@@ -868,7 +897,7 @@ export default function CheckoutModal({ event, onClose, tiers: tiersProp, initia
                           value={phone}
                           onChange={(e) => setPhone(e.target.value)}
                           placeholder="+234 801 234 5678"
-                          className="w-full border border-[#D5DBE5] text-ink rounded-[14px] pl-9 pr-4 py-3.5 text-[15px] focus:outline-none focus-visible:ring-2 focus-visible:ring-brand placeholder:text-faint"
+                          className="w-full border border-[#D5DBE5] text-ink rounded-[14px] pl-9 pr-4 py-3.5 text-base focus:outline-none focus-visible:ring-2 focus-visible:ring-brand placeholder:text-faint"
                         />
                       </div>
                     </div>
@@ -926,14 +955,14 @@ export default function CheckoutModal({ event, onClose, tiers: tiersProp, initia
                                 value={guests[i]?.name || ""}
                                 onChange={(e) => setGuest(i, "name", e.target.value)}
                                 placeholder="Full name"
-                                className="w-full border border-[#D5DBE5] text-ink rounded-[14px] px-4 py-3 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-brand placeholder:text-faint"
+                                className="w-full border border-[#D5DBE5] text-ink rounded-[14px] px-4 py-3 text-base focus:outline-none focus-visible:ring-2 focus-visible:ring-brand placeholder:text-faint"
                               />
                               <input
                                 type="email"
                                 value={guests[i]?.email || ""}
                                 onChange={(e) => setGuest(i, "email", e.target.value)}
                                 placeholder="Email address"
-                                className="w-full border border-[#D5DBE5] text-ink rounded-[14px] px-4 py-3 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-brand placeholder:text-faint"
+                                className="w-full border border-[#D5DBE5] text-ink rounded-[14px] px-4 py-3 text-base focus:outline-none focus-visible:ring-2 focus-visible:ring-brand placeholder:text-faint"
                               />
                             </div>
                           ) : (
@@ -942,7 +971,7 @@ export default function CheckoutModal({ event, onClose, tiers: tiersProp, initia
                               value={guests[i]?.email || ""}
                               onChange={(e) => setGuest(i, "email", e.target.value)}
                               placeholder="Recipient's email address"
-                              className="w-full border border-[#D5DBE5] text-ink rounded-[14px] px-4 py-3 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-brand placeholder:text-faint"
+                              className="w-full border border-[#D5DBE5] text-ink rounded-[14px] px-4 py-3 text-base focus:outline-none focus-visible:ring-2 focus-visible:ring-brand placeholder:text-faint"
                             />
                           )}
                         </div>
@@ -993,7 +1022,7 @@ export default function CheckoutModal({ event, onClose, tiers: tiersProp, initia
                                 maxLength={q.question_type === "textarea" ? 2000 : 255}
                                 value={typeof a === "string" ? a : ""}
                                 onChange={(e) => setAnswer(q.id, e.target.value)}
-                                className="w-full border border-[#D5DBE5] text-ink rounded-[14px] px-4 py-3 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-brand resize-none"
+                                className="w-full border border-[#D5DBE5] text-ink rounded-[14px] px-4 py-3 text-base focus:outline-none focus-visible:ring-2 focus-visible:ring-brand resize-none"
                               />
                             )}
                           </fieldset>
@@ -1183,13 +1212,13 @@ export default function CheckoutModal({ event, onClose, tiers: tiersProp, initia
                               }}
                               onKeyDown={(e) => { if (e.key === "Enter") applyPromo(); }}
                               placeholder="Enter code"
-                              className="h-9 min-w-0 grow rounded-lg border border-[#CBD3DF] bg-white px-2.5 text-[13px] font-bold uppercase focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                              className="h-11 min-w-0 grow rounded-lg border border-[#CBD3DF] bg-white px-2.5 text-base font-bold uppercase focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
                             />
                             <button
                               type="button"
                               onClick={applyPromo}
                               disabled={!promoCode.trim() || isApplyingPromo}
-                              className="h-9 rounded-lg bg-brand px-3.5 text-[13px] font-bold text-white transition-[filter,scale] hover:brightness-90 active:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-50"
+                              className="h-11 rounded-lg bg-brand px-3.5 text-[13px] font-bold text-white transition-[filter,scale] hover:brightness-90 active:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-50"
                             >
                               {isApplyingPromo ? "Checking..." : "Apply"}
                             </button>
@@ -1231,50 +1260,7 @@ export default function CheckoutModal({ event, onClose, tiers: tiersProp, initia
                   )}
 
                   {step < 3 && (
-                  <button
-                    onClick={() => {
-                      if (step === 2) {
-                        const err = validateAttendees();
-                        if (err) {
-                          toast.error("Check attendee details", { description: err });
-                          return;
-                        }
-                      }
-                      {
-                        if (step === 1) {
-                          // A tier and quantity are chosen.
-                          trackAddToCart({ items: analyticsItems(), ...analyticsContext });
-                        }
-                        setStep((s) => Math.min(s + 1, 4));
-                      }
-                    }}
-                    disabled={step === 1 && totalQty === 0}
-                    className="mt-4 w-full bg-brand text-white font-semibold py-3 rounded-full hover:brightness-90 transition-colors flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed text-sm"
-                  >
-                    {step === 1 && (
-                      <>
-                        Continue to details
-                        <svg
-                          width="15"
-                          height="15"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2"
-                        >
-                          <path d="M5 12h14M12 5l7 7-7 7" />
-                        </svg>
-                      </>
-                    )}
-                    {step === 2 && (
-                      <>
-                        {isFreeOrder ? "Review registration" : "Continue to payment"}
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                          <path d="M5 12h14M12 5l7 7-7 7" />
-                        </svg>
-                      </>
-                    )}
-                  </button>
+                    <div className="mt-4 hidden md:block">{continueButton}</div>
                   )}
 
                 </div>
@@ -1282,8 +1268,20 @@ export default function CheckoutModal({ event, onClose, tiers: tiersProp, initia
             </div>
           )}
       </div>
+      {step < 3 && (
+        // Mobile: keep Continue in thumb reach instead of below the order summary.
+        <div className="sticky bottom-0 z-[55] flex items-center gap-3 border-t border-line bg-white px-4 pb-[calc(12px+env(safe-area-inset-bottom))] pt-3 shadow-[0_-10px_30px_rgba(20,22,28,0.06)] md:hidden">
+          {subtotal > 0 && (
+            <div className="flex shrink-0 flex-col text-xs text-muted">
+              <span>Total</span>
+              <b className="text-lg text-ink [font-variant-numeric:tabular-nums]">{fmt(total)}</b>
+            </div>
+          )}
+          <div className="min-w-0 flex-1">{continueButton}</div>
+        </div>
+      )}
       {step === 3 && !isDesktop && (
-        <div className="sticky bottom-0 z-[55] flex flex-col gap-3 border-t border-line bg-white px-4 pb-6 pt-3.5 shadow-[0_-10px_30px_rgba(20,22,28,0.06)] md:hidden">
+        <div className="sticky bottom-0 z-[55] flex flex-col gap-3 border-t border-line bg-white px-4 pb-[calc(16px+env(safe-area-inset-bottom))] pt-3.5 shadow-[0_-10px_30px_rgba(20,22,28,0.06)] md:hidden">
           {termsCheckbox}
           {payButton}
           {tsBlock}
