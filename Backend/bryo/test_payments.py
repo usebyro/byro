@@ -521,3 +521,30 @@ class ConcurrentFulfilmentTests(TransactionTestCase):
             self.promo.redeemed_count, 1,
             'a concurrent second fulfilment must not redeem the promo twice',
         )
+
+
+class BuyerPhoneTests(PaymentTestBase):
+    """The phone typed at checkout is kept on the buyer's own seat and shown on the organiser's guest list."""
+
+    def test_paid_order_keeps_the_phone_on_the_buyers_seat_only(self):
+        payment = make_payment(self.event, seats=2, metadata={
+            'buyer_phone': '+234 801 234 5678',
+            'attendees': [
+                {'name': 'Buyer One', 'email': 'buyer@example.com'},
+                {'name': 'Friend', 'email': 'friend@example.com'},
+            ],
+        })
+        _fulfil_payment(payment, None)
+        phones = {t.current_owner_email: t.phone for t in Ticket.objects.filter(payment=payment)}
+        self.assertEqual(phones, {'buyer@example.com': '+234 801 234 5678', 'friend@example.com': ''})
+
+    def test_guest_list_shows_the_phone_to_the_organiser(self):
+        payment = make_payment(self.event, seats=1, metadata={
+            'buyer_phone': '08012345678',
+            'attendees': [{'name': 'Buyer One', 'email': 'buyer@example.com'}],
+        })
+        _fulfil_payment(payment, None)
+        self.client.force_authenticate(self.owner)
+        res = self.client.get(f'/api/events/{self.event.slug}/attendees/')
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.data['attendees'][0]['phone'], '08012345678')

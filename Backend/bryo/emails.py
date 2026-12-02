@@ -1012,8 +1012,8 @@ def payout_requested_email(name, amount, bank_name, account_number, event_name=N
         f'<div style="font-family:{DISPLAY_STACK};font-size:44px;font-weight:700;color:{INK};line-height:1.2;">{shown}</div></div>'
     )
     body_html = (
-        _lead("We&#8217;re reviewing it now.") + amount_block + _rows(rows)
-        + _timeline([("Requested", "Just now", True), ("Approved", "On the next business day", False),
+        _lead("We&#8217;re processing it today.") + amount_block + _rows(rows)
+        + _timeline([("Requested", "Just now", True), ("Approved", "Today", False),
                      ("Paid to your bank", "We&#8217;ll email you when it lands", False)])
         + '<div style="height:14px;"></div>'
         + _btn_row(_btn(url, "View payouts", primary=False))
@@ -1023,12 +1023,12 @@ def payout_requested_email(name, amount, bank_name, account_number, event_name=N
         "",  # the subject line already says this
         body_html,
         "You&#8217;re getting this because a payout was requested from your Byro account. Didn&#8217;t request it? Reply right away.",
-        preheader="We&#8217;re reviewing it now. Here&#8217;s what happens next.",
+        preheader="We&#8217;re processing it today. Here&#8217;s what happens next.",
     )
     text = (
-        f"We got your payout request\n\nWe're reviewing it now.\n\nAmount: {shown}\n"
+        f"We got your payout request\n\nWe're processing it today.\n\nAmount: {shown}\n"
         + "".join(f"{label}: {value}\n" for label, value in [("To", f'{bank_name} ••••{(account_number or "")[-4:]}'), ("Requested", requested_at), ("Reference", reference)] if value)
-        + "\nRequested: just now\nApproved: on the next business day\nPaid to your bank: we'll email you when it lands\n\n"
+        + "\nRequested: just now\nApproved: today\nPaid to your bank: we'll email you when it lands\n\n"
         f"View payouts: {url}\n\nIf you didn't request this, reply right away.\n\nByro Team\nsupport@usebyro.com"
     )
     return {"subject": f"We got your payout request for {shown}", "html": html, "text": text}

@@ -241,7 +241,7 @@ export default function StudioPayouts() {
         account_name: bankDetails.accountName,
       });
       toast.success("Withdrawal requested", {
-        description: `We process payouts on the next business day. ${fmt(amount)} will be sent to ${bankDetails.bankName} then.`,
+        description: `${fmt(amount)} goes to ${bankDetails.bankName} today.`,
       });
       setWithdrawAmount("");
       setConfirming(false);
@@ -429,9 +429,6 @@ export default function StudioPayouts() {
               >
                 {canWithdraw ? `Withdraw ${fmt(availableAmount)}` : "Withdraw"}
               </button>
-              {(canWithdraw || availableAmount === null) && (
-                <span className="v-hint">Processed on the next business day</span>
-              )}
               {!canWithdraw && blockedLine && <span className="v-hint" role="status">{blockedLine}</span>}
             </div>
           )}
@@ -487,7 +484,7 @@ export default function StudioPayouts() {
                   <span className="v-dot v-ping bg-brand" />
                   Processing
                 </span>
-                <span className="v-hint">Next business day</span>
+                <span className="v-hint">Same day</span>
               </li>
               <li className="flex min-w-0 flex-col gap-2">
                 <span className="h-1 rounded-full bg-[#DCE6FD]" />
@@ -505,7 +502,7 @@ export default function StudioPayouts() {
             ) : (
               <span className="v-fig">{fmt(pendingTotal)}</span>
             )}
-            <span className="v-hint">Payouts you&apos;ve asked for. Sent on the next business day.</span>
+            <span className="v-hint">Payouts you&apos;ve asked for. Sent the same day.</span>
           </div>
           <div className="v-card v-bf flex grow flex-col gap-2 px-[22px] py-5" style={{ "--i": 3 }}>
             <span className="v-eyebrow">Paid out</span>

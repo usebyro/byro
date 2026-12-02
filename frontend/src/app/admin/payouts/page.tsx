@@ -194,7 +194,7 @@ export default function AdminPayoutsPage() {
       },
       release: {
         title: "Release this payout?",
-        body: <>It goes back to pending and is processed on the next business day. The organiser is told.{who}</>,
+        body: <>It goes back to pending and is processed the same day. The organiser is told.{who}</>,
         confirmLabel: "Release",
         tone: "primary" as const,
       },

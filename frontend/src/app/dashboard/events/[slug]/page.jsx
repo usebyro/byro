@@ -215,6 +215,7 @@ export default function StudioEventPage() {
           id: t.ticket_id,
           name: t.current_owner_name || t.original_owner_name || "Unknown",
           email: t.current_owner_email || t.original_owner_email || "",
+          phone: t.phone || "",
           checkedIn: t.checked_in,
           checkedInAt: t.checked_in_at || "",
           paymentStatus: t.payment_status,
@@ -389,11 +390,11 @@ export default function StudioEventPage() {
 
   const exportCsv = () => {
     const questions = formQuestions.map((q) => ({ id: q.id, text: q.question }));
-    const head = ["Name", "Email", "Ticket", "Ref", "Bought", "Checked in", "Checked in at", ...questions.map((q) => q.text)];
+    const head = ["Name", "Email", "Phone", "Ticket", "Ref", "Bought", "Checked in", "Checked in at", ...questions.map((q) => q.text)];
     const rows = attendees.map((a) => {
       const byQ = new Map(a.answers.map((x) => [x.questionId, x.answer]));
       return [
-        a.name, a.email, a.tier, a.ref,
+        a.name, a.email, a.phone || "", a.tier, a.ref,
         a.registeredAt ? new Date(a.registeredAt).toLocaleString("en-GB") : "",
         a.checkedIn ? "Yes" : "No",
         a.checkedInAt ? new Date(a.checkedInAt).toLocaleString("en-GB") : "",
@@ -1217,8 +1218,8 @@ export default function StudioEventPage() {
           <p className="v-hint mb-4 mt-2 text-sm">
             This permanently deletes <b className="text-ink">{event?.name}</b> and takes its page offline. Anyone registered for free loses their spot. It can&apos;t be undone.
           </p>
-          <label htmlFor="delete-confirm" className="v-lbl mb-1.5 block">
-            Type <span className="font-extrabold">{event?.name}</span> to confirm
+          <label htmlFor="delete-confirm" className="v-lbl mb-1.5 block !font-normal">
+            Type <b className="font-extrabold text-ink">{event?.name}</b> to confirm
           </label>
           <input
             id="delete-confirm"

@@ -110,7 +110,7 @@ export default function MoneyActivity() {
         {list.length > shown && (
           <button type="button" className="v-btn v-btn-s v-btn-sm max-md:!h-11" onClick={() => setShown((n) => n + PAGE)}>Show more</button>
         )}
-        <span className="v-hint grow">Payouts are sent on the next working day, on weekdays only.</span>
+        <span className="v-hint grow">Payouts are sent the same day.</span>
         <a href="mailto:support@usebyro.com" className="v-btn v-btn-s v-btn-sm max-md:!h-11">Email support</a>
       </div>
     </section>
