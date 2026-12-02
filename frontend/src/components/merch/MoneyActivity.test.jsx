@@ -103,7 +103,7 @@ describe("money activity", () => {
     axios.get.mockResolvedValue({ data: { results: feed } });
     render(<MoneyActivity />);
     await screen.findByText("2 tickets sold");
-    expect(screen.getByText("Payouts are sent on the next working day, on weekdays only.")).toBeInTheDocument();
+    expect(screen.getByText("Payouts are sent the same day.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Email support" })).toHaveAttribute("href", "mailto:support@usebyro.com");
   });
 });

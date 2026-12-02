@@ -1232,6 +1232,8 @@ class Ticket(models.Model):
     original_owner_email = models.EmailField()
     current_owner_name = models.CharField(max_length=255)
     current_owner_email = models.EmailField()
+    # The phone number the buyer gave at checkout, kept on the seat the buyer holds (not on seats bought for others).
+    phone = models.CharField(max_length=40, blank=True)
     is_transferred = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
     transferred_at = models.DateTimeField(null=True, blank=True)

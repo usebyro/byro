@@ -131,8 +131,8 @@ class DesignTests(SimpleTestCase):
         m = e.payout_requested_email("Sam", 200, "GTBank", "0123456789", event_name="Tech Meetup",
                                      requested_at="5 Oct 2026, 2:10 PM", reference="BYR-PO-000007")
         self.assertEqual(m["subject"], "We got your payout request for ₦200")
-        for text in ("We&#8217;re reviewing it now.", "AMOUNT", "₦200", "GTBank ••••6789",
-                     "5 Oct 2026, 2:10 PM", "BYR-PO-000007", "Requested", "Approved", "On the next business day", "Paid to your bank",
+        for text in ("We&#8217;re processing it today.", "AMOUNT", "₦200", "GTBank ••••6789",
+                     "5 Oct 2026, 2:10 PM", "BYR-PO-000007", "Requested", "Approved", "Today", "Paid to your bank",
                      "View payouts", "Didn&#8217;t request it? Reply right away."):
             self.assertIn(text, m["html"])
         self.assertNotIn("Tech Meetup", m["html"])  # the design has no event row

@@ -44,6 +44,7 @@ const PrintableGuestList = forwardRef(function PrintableGuestList({ attendees, q
                 <td className="border border-gray-300 px-2 py-1.5 align-top">
                   <div className="font-semibold">{a.name}</div>
                   <div className="text-gray-600">{a.email}</div>
+                  {a.phone && <div className="text-gray-600">{a.phone}</div>}
                   {answered.length > 0 && (
                     <ul className="mt-1.5 space-y-0.5 text-xs">
                       {answered.map((x) => (

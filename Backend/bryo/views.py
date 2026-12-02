@@ -507,8 +507,9 @@ def _sync_guest_consent(user, tickets):
         zoho.sync_event_guest_after_commit(user.pk, consented)
 
 
-def _create_tickets(event, tier, attendees, *, payment_status, payment=None, user=None, marketing_consent=False):
-    """Create one Ticket row per attendee (each its own QR)."""
+def _create_tickets(event, tier, attendees, *, payment_status, payment=None, user=None, marketing_consent=False,
+                    buyer_email='', buyer_phone=''):
+    """Create one Ticket row per attendee (each its own QR). The buyer's phone goes on the buyer's own seat."""
     tickets = []
     for att in attendees:
         tickets.append(Ticket.objects.create(
@@ -522,6 +523,7 @@ def _create_tickets(event, tier, attendees, *, payment_status, payment=None, use
             current_owner_email=att['email'],
             payment_status=payment_status,
             marketing_consent=marketing_consent,
+            phone=buyer_phone if buyer_phone and (att['email'] or '').lower() == (buyer_email or '').lower() else '',
         ))
     return tickets
 
@@ -749,6 +751,7 @@ def _fulfil_payment(payment, ticket_user):
                 payment.event, payment.tier, missing,
                 payment_status='paid', payment=payment, user=ticket_user,
                 marketing_consent=bool(payment.metadata.get('marketing_consent')),
+                buyer_email=payment.customer_email, buyer_phone=payment.metadata.get('buyer_phone') or '',
             )
             _sync_guest_consent(ticket_user, new_tickets)
 
@@ -881,6 +884,7 @@ class PaystackPaymentViewSet(viewsets.ViewSet):
         tier_id = request.data.get('tier_id')
         attendees_raw = request.data.get('attendees')
         promo_code_str = (request.data.get('promo_code') or '').strip().upper()
+        buyer_phone = str(request.data.get('customer_phone') or '').strip()[:40]
 
         if not all([event_slug, customer_email, customer_name]):
             return Response(
@@ -974,6 +978,7 @@ class PaystackPaymentViewSet(viewsets.ViewSet):
                     event, tier, attendees,
                     payment_status='free', user=linked_user,
                     marketing_consent=_wants_marketing(request),
+                    buyer_email=customer_email, buyer_phone=buyer_phone,
                 )
                 _save_answers(tickets, answers)
                 if promo is not None:
@@ -1052,6 +1057,7 @@ class PaystackPaymentViewSet(viewsets.ViewSet):
                         'quantity': quantity,
                         'seats': seats,
                         'attendees': attendees,
+                        'buyer_phone': buyer_phone,
                         'user_id': linked_user.id if linked_user else None,
                         'tier_id': tier.id if tier is not None else None,
                         'subtotal': str(fees['subtotal']),
@@ -3219,10 +3225,15 @@ class EventViewSet(viewsets.ModelViewSet):
             tickets = tickets.filter(payment_status=status_filter)
 
         serializer = TicketSerializer(tickets, many=True, context={'request': request})
+        # The phone is for the organiser's guest list only, so it is added here and not in TicketSerializer
+        # (which ticket holders see). zip is safe: the serializer keeps the queryset order.
+        data = serializer.data
+        for row, t in zip(data, tickets):
+            row['phone'] = t.phone
         return Response({
             'count': tickets.count(),
             'checked_in_count': tickets.filter(checked_in=True).count(),
-            'attendees': serializer.data,
+            'attendees': data,
         })
 
     @action(detail=True, methods=['POST'], permission_classes=[IsAuthenticated])
@@ -4427,7 +4438,7 @@ class AdminPayoutView(APIView):
                 notify(
                     payout.user, 'payout_released',
                     f"Payout of ₦{float(payout.amount):,.0f} is back in the queue",
-                    body='The hold was lifted. It will be processed on the next business day.', link='/dashboard/payouts',
+                    body='The hold was lifted. It will be processed the same day.', link='/dashboard/payouts',
                 )
             return Response(PayoutRequestSerializer(payout).data)
 

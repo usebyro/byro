@@ -162,7 +162,7 @@ export default function PricingPage() {
   const faqs = [
     {
       q: "When do I get paid?",
-      a: "Withdraw from your dashboard any time. We process payouts on the next business day (Monday to Friday, excluding public holidays).",
+      a: "Withdraw from your dashboard any time. We process payouts the same day you request them.",
     },
     {
       q: "Are free events really free?",
