@@ -124,6 +124,7 @@ export default function OnboardingScreen() {
       const { isPublic, displayName, ...rest } = hostForm;
       await API.updateProfile({
         ...rest,
+        website: toHttps(rest.website),
         display_name: displayName,
         is_public: isPublic,
         is_complete: true,
@@ -446,6 +447,13 @@ export default function OnboardingScreen() {
   );
 }
 
+// Links are always saved as https: "example.com" and "http://example.com" both become "https://example.com".
+export function toHttps(value) {
+  const v = (value || "").trim();
+  if (!v) return "";
+  return `https://${v.replace(/^[a-z][a-z0-9+.-]*:\/\//i, "")}`;
+}
+
 function OrganizerField({ field, value, onChange }) {
   if (field.type === "textarea") {
     return (
@@ -495,6 +503,7 @@ function OrganizerField({ field, value, onChange }) {
         type={field.type}
         value={value}
         onChange={(e) => onChange(e.target.value)}
+        onBlur={field.type === "url" ? () => onChange(toHttps(value)) : undefined}
         placeholder={field.placeholder}
         className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-300"
       />
