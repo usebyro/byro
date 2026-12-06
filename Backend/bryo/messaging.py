@@ -1,12 +1,11 @@
 """
-Organiser messages: who a message reaches, the weekly limit, and the sending itself.
+Organiser messages: who a message reaches and the sending itself. There is no send limit.
 
 Announcements go to people who still follow the organiser (unfollowing is how someone
 unsubscribes). Event updates go to an event's ticket holders and are not optional.
 """
 import logging
 import threading
-from datetime import timedelta
 
 from django.db import connection
 from django.db.models import Count
@@ -19,16 +18,7 @@ from .models import Event, Follow, Message, Stamp, Ticket
 
 logger = logging.getLogger(__name__)
 
-MAX_ANNOUNCEMENTS_PER_WEEK = 2
 HOLDER_STATUSES = ('free', 'paid')  # not pending, failed, refunded or cancelled
-
-
-def announcements_left(organizer):
-    since = timezone.now() - timedelta(days=7)
-    used = Message.objects.filter(
-        organizer=organizer, kind=Message.KIND_ANNOUNCE, created_at__gte=since,
-    ).exclude(status__in=('failed', 'cancelled')).count()
-    return max(0, MAX_ANNOUNCEMENTS_PER_WEEK - used)
 
 
 def _follower_recipients(organizer):

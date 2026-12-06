@@ -311,15 +311,13 @@ class MessageTests(CommunityBase):
         self.assertEqual(self.sent_to(), ['holder@example.com'])
         self.assertNotIn('unfollow', self.mail.call_args_list[0].args[2].lower())
 
-    def test_two_announcements_a_week(self):
+    def test_announcements_have_no_weekly_limit(self):
         self.follower('a@example.com')
-        self.assertEqual(self.post().status_code, 201)
-        self.assertEqual(self.post().status_code, 201)
-        res = self.post()
-        self.assertEqual(res.status_code, 400)
-        self.assertEqual(self.client.get(self.URL).json()['announcements_left'], 0)
-        ticket(self.event, email='holder@example.com')
-        self.assertEqual(self.post(kind='update', audience='event', event=self.event.slug).status_code, 201)
+        for _ in range(5):
+            self.assertEqual(self.post().status_code, 201)
+        body = self.client.get(self.URL).json()
+        self.assertNotIn('announcements_left', body)
+        self.assertNotIn('announcements_per_week', body)
 
     def test_test_send_goes_only_to_the_organiser_and_is_not_saved(self):
         self.follower('a@example.com')
@@ -461,13 +459,10 @@ class MessageTests(CommunityBase):
         self.assertEqual(self.client.delete(f'{self.URL}{mid}/').status_code, 400)
         self.assertEqual(Message.objects.get().status, 'scheduled')
 
-    def test_scheduled_announcements_count_toward_the_weekly_limit_and_cancelled_ones_free_it(self):
+    def test_scheduled_announcements_are_not_limited_either(self):
         self.follower('a@example.com')
-        first = self.post(scheduled_for=self.when(hours=1)).json()['id']
-        self.post(scheduled_for=self.when(hours=2))
-        self.assertEqual(self.post().status_code, 400)
-        self.client.delete(f'{self.URL}{first}/')
-        self.assertEqual(self.post().status_code, 201)
+        for hours in (1, 2, 3):
+            self.assertEqual(self.post(scheduled_for=self.when(hours=hours)).status_code, 201)
 
     def test_the_command_sends_due_messages(self):
         from io import StringIO

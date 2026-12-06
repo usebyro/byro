@@ -1890,8 +1890,6 @@ class MessagesView(APIView):
             'blocked': bool(sender_profile and sender_profile.messaging_blocked),
             'audiences': messaging.audience_counts(request.user),
             'events': messaging.holder_events(request.user),
-            'announcements_left': messaging.announcements_left(request.user),
-            'announcements_per_week': messaging.MAX_ANNOUNCEMENTS_PER_WEEK,
             'sent': [self._row(m) for m in sent],
         })
 
@@ -1964,8 +1962,6 @@ class MessagesView(APIView):
             if when > now + timedelta(days=30):
                 return bad('You can schedule up to 30 days ahead.')
 
-        if kind == Message.KIND_ANNOUNCE and not messaging.announcements_left(request.user):
-            return bad(f'You have used your {messaging.MAX_ANNOUNCEMENTS_PER_WEEK} announcements for this week.')
         recipients = messaging.audience(request.user, kind, which, event if kind == Message.KIND_UPDATE else None)
         if not recipients:
             return bad('There is no one to send this to yet.')
