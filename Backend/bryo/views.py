@@ -12,7 +12,7 @@ from .services.turnstile import check_and_remember_verification
 from . import apps
 from .serializers import (
     WaitListSerializer, EventSerializer, TicketSerializer,
-    TicketTransferSerializer, PaymentInitializeSerializer,
+    TicketTransferSerializer, transfer_page_url, PaymentInitializeSerializer,
     PaymentVerifySerializer, PaymentSerializer,
     UserProfileSerializer, EventFormQuestionSerializer,
     PayoutRequestSerializer,
@@ -3847,9 +3847,7 @@ class TicketViewSet(
                 from_user_email=ticket.current_owner_email
             )
             
-            transfer_url = request.build_absolute_uri(
-                reverse('accept-transfer', args=[str(transfer.transfer_key)])
-            )
+            transfer_url = transfer_page_url(transfer)
             log_activity(
                 'ticket.transfer_started', request=request, email=ticket.current_owner_email,
                 target_type='ticket', target_id=ticket.ticket_id,
@@ -3900,6 +3898,21 @@ class TicketViewSet(
         response['Content-Disposition'] = f'attachment; filename="{filename}.ics"'
         return response
 
+def _transfer_problem(transfer, ticket):
+    """Why a transfer can't be accepted right now, or None if it can. Shared by the preview and the accept."""
+    if transfer.is_accepted:
+        return "Transfer already completed"
+    if ticket.checked_in:
+        return "This ticket has already been used to get in, so it can't be transferred."
+    # Only the newest link for a ticket works, and only while the person who sent it still holds
+    # the ticket. Otherwise an old link, or one for a ticket that has since moved on, could take it back.
+    newest = ticket.transfers.filter(is_accepted=False).order_by('-transferred_at', '-pk').first()
+    still_theirs = (transfer.from_user_email or '').strip().lower() == (ticket.current_owner_email or '').strip().lower()
+    if newest is None or newest.pk != transfer.pk or not still_theirs:
+        return "This transfer link is no longer valid. Ask the sender for a new one."
+    return None
+
+
 class TicketTransferViewSet(mixins.RetrieveModelMixin, viewsets.GenericViewSet):
     """
     ViewSet for Ticket Transfer operations
@@ -3914,7 +3927,32 @@ class TicketTransferViewSet(mixins.RetrieveModelMixin, viewsets.GenericViewSet):
     serializer_class = TicketTransferSerializer
     lookup_field = 'transfer_key'
     lookup_value_regex = '[0-9a-f-]{36}'
-    
+    permission_classes = [AllowAny]  # the secret key in the link is the credential, as for accept
+
+    def retrieve(self, request, *args, **kwargs):
+        """
+        What the accept page shows before the recipient taps Accept. Deliberately small: no emails, no QR
+        token, no ticket id. The key is the only credential, so this must reveal nothing worth stealing.
+        """
+        from .emails import format_event_date, format_event_time
+        transfer = self.get_object()
+        ticket = transfer.ticket
+        event = ticket.event
+        problem = _transfer_problem(transfer, ticket)
+        return Response({
+            'event_name': event.name,
+            'event_slug': event.slug,
+            'date': format_event_date(event.day),
+            'time': format_event_time(event.time_from, event.timezone),
+            'location': '' if event.address_private else (event.location or ''),
+            'tier_name': ticket.tier.name if ticket.tier else 'General admission',
+            'from_name': transfer.from_user_name or '',
+            'to_name': transfer.to_user_name,
+            'accepted': transfer.is_accepted,
+            'can_accept': problem is None,
+            'message': problem or '',
+        })
+
     @action(detail=True, methods=['post'], permission_classes=[AllowAny])
     def accept(self, request, transfer_key=None):
         transfer = self.get_object()
@@ -3924,29 +3962,15 @@ class TicketTransferViewSet(mixins.RetrieveModelMixin, viewsets.GenericViewSet):
             ticket = Ticket.objects.select_for_update().get(pk=transfer.ticket_id)
             transfer = TicketTransfer.objects.select_for_update().get(pk=transfer.pk)
 
-            if transfer.is_accepted:
-                return Response(
-                    {"error": "Transfer already completed"},
-                    status=status.HTTP_400_BAD_REQUEST
-                )
-            if ticket.checked_in:
-                return Response(
-                    {"error": "This ticket has already been used to get in, so it can't be transferred."},
-                    status=status.HTTP_400_BAD_REQUEST
-                )
-            # Only the newest link for a ticket works, and only while the person who sent it still holds
-            # the ticket. Otherwise an old link, or one for a ticket that has since moved on, could take it back.
-            newest = ticket.transfers.filter(is_accepted=False).order_by('-transferred_at', '-pk').first()
-            still_theirs = (transfer.from_user_email or '').strip().lower() == (ticket.current_owner_email or '').strip().lower()
-            if newest is None or newest.pk != transfer.pk or not still_theirs:
-                return Response(
-                    {"error": "This transfer link is no longer valid. Ask the sender for a new one."},
-                    status=status.HTTP_400_BAD_REQUEST
-                )
+            problem = _transfer_problem(transfer, ticket)
+            if problem:
+                return Response({"error": problem}, status=status.HTTP_400_BAD_REQUEST)
 
             ticket.current_owner_name = transfer.to_user_name
             ticket.current_owner_email = transfer.to_user_email
             ticket.is_transferred = True
+            # A new QR code: the one in the sender's email or screenshots stops working at the door.
+            ticket.qr_token = uuid.uuid4()
             ticket.save()
 
             transfer.is_accepted = True
@@ -3961,12 +3985,24 @@ class TicketTransferViewSet(mixins.RetrieveModelMixin, viewsets.GenericViewSet):
         if apps.posthog_client is not None:
             apps.posthog_client.capture('ticket_transfer_completed')
         
-        ticket_url = request.build_absolute_uri(
-            reverse('ticket-detail', args=[str(ticket.ticket_id)])
-        )
-        
+        # Best-effort: the new holder gets the ticket (with the new QR), the sender hears it went through.
+        try:
+            send_ticket_confirmation_email(ticket, transfer.to_user_name, transfer.to_user_email, ticket.event)
+        except Exception:
+            logger.exception("Couldn't email the transferred ticket %s to its new holder", ticket.ticket_id)
+        if transfer.from_user_email:
+            try:
+                from .emails import ticket_transfer_accepted_email
+                from .mailer import send_email
+                mail = ticket_transfer_accepted_email(
+                    transfer.from_user_name, transfer.to_user_name, ticket.event.name,
+                )
+                send_email(transfer.from_user_email, mail['subject'], mail['html'], mail['text'])
+            except Exception:
+                logger.exception("Couldn't tell the sender transfer %s was accepted", transfer.pk)
+
         return Response({
-            "ticket_url": ticket_url,
+            "ticket_url": f"{settings.SITE_URL.rstrip('/')}/ticket/{ticket.ticket_id}",
             "message": "Transfer completed successfully"
         }, status=status.HTTP_200_OK)
 

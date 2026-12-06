@@ -642,6 +642,11 @@ class TicketSerializer(serializers.ModelSerializer):
         price = obj.tier.price if obj.tier_id else obj.event.ticket_price
         return str(price)
 
+def transfer_page_url(transfer):
+    """The page the recipient opens to accept a ticket (not the API endpoint behind it)."""
+    return f"{settings.SITE_URL.rstrip('/')}/transfer/{transfer.transfer_key}"
+
+
 class TicketTransferSerializer(serializers.ModelSerializer):
     ticket_details = TicketSerializer(source='ticket', read_only=True)
     transfer_link = serializers.SerializerMethodField()
@@ -660,12 +665,7 @@ class TicketTransferSerializer(serializers.ModelSerializer):
         }
 
     def get_transfer_link(self, obj):
-        request = self.context.get('request')
-        if request:
-            return request.build_absolute_uri(
-                reverse('accept-transfer', kwargs={'transfer_key': str(obj.transfer_key)})
-            )
-        return None
+        return transfer_page_url(obj)
     
     def create(self, validated_data):
         # Check if ticket is transferable

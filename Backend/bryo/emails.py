@@ -949,6 +949,28 @@ def ticket_transfer_email(sender_name, recipient_name, event_name, date, time, l
     return {"subject": f"{sender} sent you a ticket to {event_name}", "html": html, "text": text}
 
 
+def ticket_transfer_accepted_email(sender_name, recipient_name, event_name):
+    """To the person who gave a ticket away, once the other person has accepted it."""
+    recipient = recipient_name or "They"
+    body_html = (
+        _lead(f"Hi {_h(_first(sender_name) or 'there')}, {_h(recipient)} accepted your ticket to {_h(event_name)}.")
+        + _small("The ticket is theirs now and your copy no longer works at the door. Nothing else for you to do.")
+    )
+    html = _shell(
+        _badge("Ticket", NEUTRAL, NEUTRAL_BG),
+        "",  # the subject line already says this
+        body_html,
+        "You&#8217;re getting this because you sent a ticket to someone on Byro.",
+        preheader="The ticket is theirs now.",
+    )
+    text = (
+        f"Hi {_first(sender_name) or 'there'},\n\n{recipient} accepted your ticket to {event_name}.\n\n"
+        "The ticket is theirs now and your copy no longer works at the door. Nothing else for you to do.\n\n"
+        "Byro Team\nsupport@usebyro.com"
+    )
+    return {"subject": f"{recipient} accepted your ticket to {event_name}", "html": html, "text": text}
+
+
 def _ordinal(n):
     suffix = "th" if 10 <= n % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
     return f"{n}{suffix}"
