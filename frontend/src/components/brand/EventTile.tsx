@@ -22,9 +22,7 @@ export function PosterTile({
   const when = `${parts.short} · ${formatTime(event.time_from)}`;
   return (
     <Link
-      href="/discover"
-      // The homepage points at Discover, not at single events, so Google treats Discover (not an event) as
-      // the page under Byro's own result. Each event is reachable from Discover and the sitemap.
+      href={`/discover/${event.slug}`}
       className={`group relative block overflow-hidden focus:outline-none focus-visible:ring-4 focus-visible:ring-brand/40 ${
         featured ? "rounded-[30px]" : "rounded-[26px]"
       } ${className}`}
