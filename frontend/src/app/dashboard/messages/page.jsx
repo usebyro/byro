@@ -310,9 +310,8 @@ export default function MessagesPage() {
     return () => window.removeEventListener("beforeunload", guard);
   }, [draftDirty]);
 
-  const left = data?.announcements_left ?? 0;
   const hasDraft = Boolean(subject.trim() && body.trim());
-  const canSend = Boolean(!data?.blocked && hasDraft && activeAudience && (activeAudience.count ?? 0) > 0 && (!isAnnounce || left > 0));
+  const canSend = Boolean(!data?.blocked && hasDraft && activeAudience && (activeAudience.count ?? 0) > 0);
 
   const payload = (extra = {}) => ({
     kind,
@@ -444,9 +443,7 @@ export default function MessagesPage() {
     : "You get this because you have a ticket for this event.";
 
   const footNote = isAnnounce
-    ? left > 0
-      ? `${left} of ${data?.announcements_per_week ?? 2} announcements left this week`
-      : "You’ve used both announcements for the last 7 days. Each one frees up 7 days after it was sent. Event updates still go out."
+    ? "Announcements go to people who follow you"
     : "Event updates always reach ticket holders";
 
   const eventLine = (e) =>
