@@ -142,6 +142,7 @@ export default function StudioEventPage() {
   const [savingDiscount, setSavingDiscount] = useState(false);
   const [showDiscountModal, setShowDiscountModal] = useState(false);
   const [discountMenuOpen, setDiscountMenuOpen] = useState(null);
+  const [editingDiscount, setEditingDiscount] = useState(null); // the code being edited, or null when making a new one
   const [discountToDelete, setDiscountToDelete] = useState(null);
   const [deletingDiscount, setDeletingDiscount] = useState(false);
   const [discountForm, setDiscountForm] = useState({
@@ -301,12 +302,72 @@ export default function StudioEventPage() {
   const resetDiscountForm = () =>
     setDiscountForm({ code: "", type: "percent", value: "", maxUses: "", expiresAt: "" });
 
+  const openNewDiscount = () => {
+    setEditingDiscount(null);
+    resetDiscountForm();
+    setShowDiscountModal(true);
+  };
+
+  const openEditDiscount = (d) => {
+    setDiscountMenuOpen(null);
+    setEditingDiscount(d);
+    setDiscountForm({
+      code: d.code,
+      type: d.type,
+      value: String(d.value),
+      maxUses: d.maxUses ? String(d.maxUses) : "",
+      expiresAt: d.expiresAt || "",
+    });
+    setShowDiscountModal(true);
+  };
+
+  const closeDiscountModal = () => {
+    setShowDiscountModal(false);
+    setEditingDiscount(null);
+  };
+
+  // Only what changed is sent, so saving never touches the end time of a code whose date wasn't edited.
+  const handleSaveEditedDiscount = async (code) => {
+    const d = editingDiscount;
+    const next = {
+      discount_type: discountForm.type === "percent" ? "percentage" : "fixed",
+      amount: Number(discountForm.value),
+      max_redemptions: discountForm.maxUses ? Number(discountForm.maxUses) : null,
+    };
+    const patch = {};
+    if (code !== d.code) patch.code = code;
+    if (next.discount_type !== (d.type === "percent" ? "percentage" : "fixed")) patch.discount_type = next.discount_type;
+    if (next.amount !== Number(d.value)) patch.amount = next.amount;
+    if (next.max_redemptions !== (d.maxUses ?? null)) patch.max_redemptions = next.max_redemptions;
+    if ((discountForm.expiresAt || null) !== (d.expiresAt || null)) patch.expires_at = discountForm.expiresAt || null;
+    if (Object.keys(patch).length === 0) {
+      closeDiscountModal();
+      return;
+    }
+    setSavingDiscount(true);
+    try {
+      const updated = await API.updatePromoCode(slug, d.id, patch);
+      setDiscountCodes((prev) => prev.map((x) => (x.id === d.id ? mapPromoFromApi(updated) : x)));
+      toast.success("Discount code updated", { description: code });
+      closeDiscountModal();
+      resetDiscountForm();
+    } catch (err) {
+      toast.error("Couldn't update code", { description: err?.message });
+    } finally {
+      setSavingDiscount(false);
+    }
+  };
+
   const handleCreateDiscount = async (e) => {
     e.preventDefault();
     const code = discountForm.code.trim().toUpperCase();
     if (!code || !discountForm.value || savingDiscount) return;
-    if (discountCodes.some((d) => d.code === code)) {
+    if (discountCodes.some((d) => d.code === code && d.id !== editingDiscount?.id)) {
       toast.error(`You already have a code called ${code}`, { description: "Try another name." });
+      return;
+    }
+    if (editingDiscount) {
+      await handleSaveEditedDiscount(code);
       return;
     }
     setSavingDiscount(true);
@@ -996,12 +1057,12 @@ export default function StudioEventPage() {
               <div className="flex flex-col items-center gap-1 px-4 py-10 text-center">
                 <p className="m-0 text-[15px] font-extrabold">No discount codes yet</p>
                 <p className="v-hint m-0">Give a group of people money off with a code they enter at checkout.</p>
-                <button type="button" className="v-btn v-btn-p mt-3" onClick={() => { resetDiscountForm(); setShowDiscountModal(true); }}>New code</button>
+                <button type="button" className="v-btn v-btn-p mt-3" onClick={openNewDiscount}>New code</button>
               </div>
             ) : (
               <>
                 <div className="flex justify-end">
-                  <button type="button" className="v-btn v-btn-p v-btn-sm" onClick={() => { resetDiscountForm(); setShowDiscountModal(true); }}>New code</button>
+                  <button type="button" className="v-btn v-btn-p v-btn-sm" onClick={openNewDiscount}>New code</button>
                 </div>
                 {discountCodes.map((d) => {
                   const st = getDiscountStatus(d);
@@ -1050,6 +1111,9 @@ export default function StudioEventPage() {
                           <>
                             <div className="fixed inset-0 z-10" onClick={() => setDiscountMenuOpen(null)} />
                             <div role="menu" className="v-card v-pop absolute right-0 top-10 z-20 flex w-44 flex-col p-1.5">
+                              <button type="button" role="menuitem" className={menuRow} onClick={() => openEditDiscount(d)}>
+                                Edit
+                              </button>
                               <button type="button" role="menuitem" className={menuRow} onClick={() => toggleDiscountActive(d.id)}>
                                 {d.active ? "Deactivate" : "Activate"}
                               </button>
@@ -1111,11 +1175,11 @@ export default function StudioEventPage() {
       )}
 
       {showDiscountModal && (
-        <Modal labelledBy="discount-title" onClose={() => setShowDiscountModal(false)} busy={savingDiscount}>
+        <Modal labelledBy="discount-title" onClose={closeDiscountModal} busy={savingDiscount}>
           <form onSubmit={handleCreateDiscount} className="flex flex-col gap-4">
             <div className="flex items-center justify-between gap-3">
-              <h2 id="discount-title" className="v-h2">New discount code</h2>
-              <button type="button" className="v-icon-btn ghost" aria-label="Close" onClick={() => setShowDiscountModal(false)}>
+              <h2 id="discount-title" className="v-h2">{editingDiscount ? "Edit discount code" : "New discount code"}</h2>
+              <button type="button" className="v-icon-btn ghost" aria-label="Close" onClick={closeDiscountModal}>
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
               </button>
             </div>
@@ -1129,7 +1193,7 @@ export default function StudioEventPage() {
                   value={discountForm.code}
                   onChange={(e) => setDiscountForm((f) => ({ ...f, code: e.target.value.toUpperCase() }))}
                   placeholder="e.g. EARLYBIRD"
-                  autoFocus
+                  autoFocus={!editingDiscount}
                   autoComplete="off"
                   spellCheck={false}
                   className="v-input min-w-0 flex-1 font-bold tracking-wide"
@@ -1170,12 +1234,15 @@ export default function StudioEventPage() {
                   id="discount-max"
                   type="number"
                   inputMode="numeric"
-                  min="1"
+                  min={Math.max(1, editingDiscount?.used ?? 0)}
                   value={discountForm.maxUses}
                   onChange={(e) => setDiscountForm((f) => ({ ...f, maxUses: e.target.value }))}
                   placeholder="No limit"
                   className="v-input"
                 />
+                {editingDiscount?.used > 0 && (
+                  <span className="v-hint">{num(editingDiscount.used)} used so far</span>
+                )}
               </div>
               <div className="flex min-w-0 flex-col gap-1.5">
                 <label htmlFor="discount-expires" className="v-lbl">Ends</label>
@@ -1190,9 +1257,9 @@ export default function StudioEventPage() {
             </div>
 
             <div className="flex gap-2 pt-1">
-              <button type="button" onClick={() => setShowDiscountModal(false)} className="v-btn v-btn-s flex-1">Cancel</button>
+              <button type="button" onClick={closeDiscountModal} className="v-btn v-btn-s flex-1">Cancel</button>
               <button type="submit" disabled={!discountForm.code.trim() || !discountForm.value || savingDiscount} className="v-btn v-btn-p flex-1">
-                {savingDiscount ? "Creating…" : "Create code"}
+                {savingDiscount ? (editingDiscount ? "Saving…" : "Creating…") : editingDiscount ? "Save changes" : "Create code"}
               </button>
             </div>
           </form>
