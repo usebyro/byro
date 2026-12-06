@@ -247,7 +247,14 @@ class PromoCodeSerializer(serializers.ModelSerializer):
         read_only_fields = ['id', 'redeemed_count', 'created_at']
 
     def validate_code(self, value):
-        return value.strip().upper()
+        value = value.strip().upper()
+        # Renaming a code must not collide with another code on the same event. (A new code's event is only
+        # known at save time, where the unique constraint catches it.)
+        if self.instance is not None and PromoCode.objects.filter(
+            event=self.instance.event, code=value,
+        ).exclude(pk=self.instance.pk).exists():
+            raise serializers.ValidationError(f"You already have a code called {value}.")
+        return value
 
     def validate_amount(self, value):
         if value <= 0:
@@ -259,6 +266,14 @@ class PromoCodeSerializer(serializers.ModelSerializer):
         amount = data.get('amount', getattr(self.instance, 'amount', None))
         if discount_type == PromoCode.DISCOUNT_PERCENTAGE and amount is not None and amount > 100:
             raise serializers.ValidationError({'amount': 'A percentage discount cannot exceed 100.'})
+        # Raising the limit is fine. Lowering it below what has already been used would leave a code that
+        # looks used up but whose count no longer matches its limit.
+        limit = data.get('max_redemptions')
+        if self.instance is not None and limit is not None and limit < self.instance.redeemed_count:
+            used = self.instance.redeemed_count
+            raise serializers.ValidationError({
+                'max_redemptions': f"{used} {'person has' if used == 1 else 'people have'} already used this code, so the limit can't be lower than {used}."
+            })
         return data
 
 
