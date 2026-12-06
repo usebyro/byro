@@ -475,6 +475,25 @@ const API = {
     }
   },
 
+  // What the accept page shows, then the accept itself. The key in the link is the only credential.
+  getTransfer: async (key) => {
+    try {
+      const response = await axiosInstance.get(`transfers/${key}/`);
+      return response.data;
+    } catch (error) {
+      throw handleApiError(error);
+    }
+  },
+
+  acceptTransfer: async (key) => {
+    try {
+      const response = await axiosInstance.post(`transfers/${key}/accept/`);
+      return response.data;
+    } catch (error) {
+      throw handleApiError(error);
+    }
+  },
+
   cancelRegistration: async (ticketId) => {
     try {
       const response = await axiosInstance.delete(`tickets/${ticketId}/`);

@@ -222,7 +222,7 @@ export default function ViewEventClient({ slug, initialEvent = null }) {
     e.preventDefault();
     try {
       await API.transferTicket(ticketId, { to_user_name: transferName, to_user_email: transferEmail });
-      toast.success("Ticket sent", { description: `To ${transferName}` });
+      toast.success(`We emailed ${transferName}`, { description: "The ticket moves to them when they accept. Until then it's still yours." });
       setShowTransfer(false);
       setTransferEmail(""); setTransferName("");
     } catch (err) {
@@ -604,7 +604,7 @@ export default function ViewEventClient({ slug, initialEvent = null }) {
                   </button>
                   {showTransfer && (
                     <form onSubmit={handleTransferSubmit} className="mt-4 max-w-sm space-y-3">
-                      <p className="text-sm text-muted">The ticket moves to them and stops working for you. This can&apos;t be undone.</p>
+                      <p className="text-sm text-muted">We email them a link. When they accept, the ticket moves to them and stops working for you.</p>
                       <div>
                         <label htmlFor="transfer-name" className="mb-1 block text-sm font-bold">Recipient&apos;s name</label>
                         <input id="transfer-name" type="text" value={transferName} onChange={e => setTransferName(e.target.value)} className={inputCls} placeholder="John Doe" required />
@@ -614,7 +614,7 @@ export default function ViewEventClient({ slug, initialEvent = null }) {
                         <input id="transfer-email" type="email" value={transferEmail} onChange={e => setTransferEmail(e.target.value)} className={inputCls} placeholder="example@email.com" required />
                       </div>
                       <div className="flex gap-2">
-                        <button type="submit" className="h-11 rounded-full bg-brand px-5 text-sm font-bold text-white transition-[filter,scale] hover:brightness-90 active:scale-[0.96]">Send ticket</button>
+                        <button type="submit" className="h-11 rounded-full bg-brand px-5 text-sm font-bold text-white transition-[filter,scale] hover:brightness-90 active:scale-[0.96]">Email the ticket</button>
                         <button type="button" onClick={() => setShowTransfer(false)} className="h-11 rounded-full border border-line px-5 text-sm font-bold transition-colors hover:bg-mist">Cancel</button>
                       </div>
                     </form>

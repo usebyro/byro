@@ -1420,7 +1420,7 @@ export default function EventCreationForm({ editSlug = null, initialData = null,
               {[
                 { label: "Public event", hint: eventVisibility ? undefined : "Only people with the link", value: eventVisibility, toggle: () => setEventVisibility(v => !v) },
                 { label: "Show ticket availability", value: showRemainingCount, toggle: () => setShowRemainingCount(v => !v) },
-                // { label: "Transferable tickets", value: ticketsTransferable, toggle: () => setTicketsTransferable(v => !v) }, // disabled for now
+                { label: "Allow ticket transfers", hint: ticketsTransferable ? "Holders can give their ticket to someone else" : undefined, value: ticketsTransferable, toggle: () => setTicketsTransferable(v => !v) },
                 { label: `Buyers pay the ${feeInfo.myPercent ?? feeInfo.defaultPercent}% fee`, info: "/pricing", value: passFeeToAttendee, toggle: () => setPassFeeToAttendee(v => !v) },
               ].map(({ label, hint, info, value, toggle }) => (
                 <div key={label} className="flex items-center justify-between gap-3">
