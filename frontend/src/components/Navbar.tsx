@@ -60,7 +60,7 @@ const Navbar = () => {
     if (!ready || !token) return;
     axiosInstance
       .get("auth/me/")
-      .then(({ data }) => dispatch(authSuccess({ user: data.user, token })))
+      .then(({ data }) => dispatch(authSuccess({ user: data.user })))
       .catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready]);

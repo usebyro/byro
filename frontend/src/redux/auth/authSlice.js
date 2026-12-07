@@ -20,14 +20,24 @@ const authSlice = createSlice({
   reducers: {
     authSuccess: (state, action) => {
       state.user = action.payload.user;
-      state.token = action.payload.token;
       state.isAuthenticated = true;
-      
+      // Callers that only refresh the user (profile save, /me revalidation)
+      // omit `token`. Writing back a token they captured earlier would
+      // overwrite the rotated pair and kill the session, since WorkOS refresh
+      // tokens are single-use.
+      if (action.payload.token !== undefined) state.token = action.payload.token;
+
       // Persist to localStorage
       if (typeof window !== 'undefined') {
         localStorage.setItem('user', JSON.stringify(action.payload.user));
-        localStorage.setItem('token', JSON.stringify(action.payload.token));
+        if (action.payload.token !== undefined) {
+          localStorage.setItem('token', JSON.stringify(action.payload.token));
+        }
       }
+    },
+    // The axios interceptor rotated the tokens; keep Redux in step with localStorage.
+    tokensRefreshed: (state, action) => {
+      state.token = action.payload;
     },
     setPrivyAuth: (state, action) => {
       state.privyAuthenticated = action.payload.authenticated;
@@ -65,5 +75,5 @@ const authSlice = createSlice({
   },
 });
 
-export const { authSuccess, signOut, setPrivyAuth, setSupabaseUser, setSyncing } = authSlice.actions;
+export const { authSuccess, tokensRefreshed, signOut, setPrivyAuth, setSupabaseUser, setSyncing } = authSlice.actions;
 export default authSlice.reducer;

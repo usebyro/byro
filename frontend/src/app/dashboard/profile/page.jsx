@@ -248,7 +248,6 @@ function ProfilePageContent() {
       // 3. Sync Redux
       dispatch(authSuccess({
         user: { ...user, display_name: updated.display_name, handle: updated.handle, avatar_url: updated.avatar_url },
-        token,
       }));
 
       flashSave("done");
