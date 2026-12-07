@@ -177,6 +177,9 @@ const refreshAccessToken = () => {
           localStorage.setItem("authToken", tokens.access);
           localStorage.setItem("token", JSON.stringify(tokens));
           axiosInstance.defaults.headers.common["Authorization"] = `Bearer ${tokens.access}`;
+          import("../redux/store").then(({ store }) =>
+            import("../redux/auth/authSlice").then(({ tokensRefreshed }) => store.dispatch(tokensRefreshed(tokens)))
+          );
           return tokens.access;
         });
     }
