@@ -83,6 +83,10 @@ def _shell(badge_html, headline, body_html, footer_text, preheader=""):
         f'<h1 class="h1" style="margin:0 0 20px;font-family:{DISPLAY_STACK};font-size:32px;word-wrap:break-word;font-weight:700;color:{INK};line-height:1.1;letter-spacing:-0.02em;">{headline}</h1>'
         if headline else ""
     )
+    footer_html = (
+        f'<p style="color:{MUTED};font-size:12px;line-height:1.6;margin:0 0 6px;">{footer_text}</p>'
+        if footer_text else ""
+    )
     return f"""<!doctype html>
 <html lang="en">
 <head>
@@ -126,7 +130,7 @@ def _shell(badge_html, headline, body_html, footer_text, preheader=""):
     </tr>
     <tr>
       <td style="text-align:center;padding:16px 8px 0;">
-        <p style="color:{MUTED};font-size:12px;line-height:1.6;margin:0 0 6px;">{footer_text}</p>
+        {footer_html}
         <p style="color:{MUTED};font-size:12px;line-height:1.6;margin:0;">Questions? Reply to this email or write to <a href="mailto:support@usebyro.com" style="color:{BRAND_DARK};font-weight:700;text-decoration:none;">support@usebyro.com</a></p>
       </td>
     </tr>
@@ -1081,7 +1085,7 @@ def ticket_voided_email(name, event_name, reason=""):
         _badge("Ticket", BRAND, BRAND_BG),
         "Your ticket was cancelled",
         body_html,
-        "Questions? Reply to this email or write to support@usebyro.com.",
+        "",
         preheader=f"Your ticket for {event_name} was cancelled.",
     )
     text = (
@@ -1106,7 +1110,7 @@ def order_refunded_email(name, event_name, refund_amount, reason=""):
         _badge("Refund", BRAND, BRAND_BG),
         "Your refund is on its way",
         body_html,
-        "Questions? Reply to this email or write to support@usebyro.com.",
+        "",
         preheader=f"{amount} is on its way back to you.",
     )
     text = (
@@ -1141,7 +1145,7 @@ def event_changed_email(name, event_name, changes, event_url=None, ticket_url=No
         _badge("Event update", TIME, TIME_BG),
         f"{_h(event_name)} has changed",
         body_html,
-        "You&#8217;re getting this because you hold a ticket to this event. Questions? Reply to this email or write to support@usebyro.com.",
+        "You&#8217;re getting this because you hold a ticket to this event.",
         preheader="The date, time or place was updated. Your ticket is still valid.",
     )
     text = (
