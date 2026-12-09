@@ -570,3 +570,31 @@ class TicketRefundVisibilityTests(RefundTestBase):
         self.assertEqual(Decimal(mine['refund']['amount']), Decimal('5000.00'))
         self.assertIsNone(theirs['refund'])
         self.assertIsNotNone(theirs['event_cancelled_at'])
+
+
+class AdminOverviewRefundTests(RefundTestBase):
+    """The admin overview's ticket revenue drops by the ticket price refunded, never by Byro's fee."""
+
+    def overview(self):
+        self.client.force_authenticate(self.admin)
+        summary = self.client.get('/api/admin/analytics/summary/').json()
+        trend = self.client.get('/api/admin/analytics/revenue-trend/?days=7').json()
+        self.client.force_authenticate(self.owner)
+        return summary, trend
+
+    def test_a_refunded_order_leaves_only_the_fee_in_revenue(self):
+        kept = paid_order(self.event, subtotal='5000.00', fee='250.00')      # 5,250 stays
+        gone = paid_order(self.event, subtotal='3000.00', fee='150.00')      # refund 3,000, fee 150 stays
+        Refund.objects.create(payment=gone, event=self.event, amount=refundable_amount(gone),
+                              status=Refund.STATUS_PROCESSED)
+        summary, trend = self.overview()
+        self.assertEqual(Decimal(str(summary['ticket_refunds'])), Decimal('3000'))
+        self.assertEqual(Decimal(str(summary['ticket_revenue'])), Decimal('5250') + Decimal('150'))
+        self.assertEqual(sum(Decimal(str(p['revenue'])) for p in trend), Decimal('5400'))
+        self.assertTrue(kept.pk)
+
+    def test_no_refunds_changes_nothing(self):
+        paid_order(self.event, subtotal='5000.00', fee='250.00')
+        summary, _ = self.overview()
+        self.assertEqual(Decimal(str(summary['ticket_refunds'])), Decimal('0'))
+        self.assertEqual(Decimal(str(summary['ticket_revenue'])), Decimal('5250'))

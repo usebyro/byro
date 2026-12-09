@@ -34,6 +34,7 @@ interface AnalyticsSummary {
   total_tickets_sold: number;
   total_revenue: number;
   ticket_revenue?: number;
+  ticket_refunds?: number;
   merch_revenue?: number;
   merch_orders?: number;
   total_events: number;
@@ -356,6 +357,9 @@ export default function AdminDashboardPage() {
                 <div className="rounded-2xl bg-white/10 px-4 py-3">
                   <dt className="text-sm font-semibold text-white/80">Tickets</dt>
                   <dd className="m-0 mt-0.5 text-xl font-extrabold tabular-nums md:text-2xl">{fmtNaira(Number(summary.ticket_revenue))}</dd>
+                  {Number(summary.ticket_refunds) > 0 && (
+                    <dd className="m-0 mt-0.5 text-[13px] text-white/80">After {fmtNaira(Number(summary.ticket_refunds))} refunded</dd>
+                  )}
                 </div>
                 <div className="rounded-2xl bg-white/10 px-4 py-3">
                   <dt className="text-sm font-semibold text-white/80">Merch</dt>
