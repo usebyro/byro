@@ -4550,9 +4550,15 @@ class AdminAnalyticsSummaryView(APIView):
 
     def get(self, request):
         total_tickets = Ticket.objects.filter(payment_status__in=['paid', 'free']).count()
-        ticket_revenue = Payment.objects.filter(status='successful').aggregate(
+        paid_total = Payment.objects.filter(status='successful').aggregate(
             total=Sum('amount')
         )['total'] or 0
+        # A refund leaves its payment 'successful', so take the money that went back off. Only the ticket
+        # price is refunded (Byro keeps its fee), which is exactly what the Refund row holds.
+        ticket_refunds = Refund.objects.filter(payment__status='successful').aggregate(
+            total=Sum('amount')
+        )['total'] or 0
+        ticket_revenue = paid_total - ticket_refunds
         from . import merch
         # Merch counts too: what buyers paid for orders that haven't been refunded or cancelled.
         merch_orders = MerchOrder.objects.filter(status__in=merch.LIVE)
@@ -4573,6 +4579,7 @@ class AdminAnalyticsSummaryView(APIView):
             'total_tickets_sold': total_tickets,
             'total_revenue': total_revenue,
             'ticket_revenue': ticket_revenue,
+            'ticket_refunds': ticket_refunds,
             'merch_revenue': merch_revenue,
             'merch_orders': merch_orders.count(),
             'total_events': total_events,
@@ -4980,6 +4987,13 @@ class AdminAnalyticsRevenueTrendView(APIView):
         )
         from . import merch
         by_day = {str(r['date']): r['revenue'] for r in rows}
+        # Refunds come off the day the order was paid, so earlier days don't shift when a refund is sent.
+        refund_rows = (
+            Refund.objects.filter(payment__status='successful', payment__paid_at__gte=since)
+            .annotate(date=TruncDate('payment__paid_at')).values('date').annotate(refunded=Sum('amount'))
+        )
+        for r in refund_rows:
+            by_day[str(r['date'])] = (by_day.get(str(r['date'])) or 0) - r['refunded']
         merch_rows = (
             MerchOrder.objects.filter(status__in=merch.LIVE, paid_at__gte=since)
             .annotate(date=TruncDate('paid_at')).values('date').annotate(revenue=Sum('amount'))
