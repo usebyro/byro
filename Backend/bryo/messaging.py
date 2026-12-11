@@ -7,6 +7,7 @@ unsubscribes). Event updates go to an event's ticket holders and are not optiona
 import logging
 import threading
 
+from django.conf import settings
 from django.db import connection
 from django.db.models import Count
 from django.utils import timezone
@@ -42,12 +43,15 @@ def _attendance(organizer):
 
 
 def event_holders(event):
-    """Ticket holders of one event, as {email: {name}}."""
+    """Ticket holders of one event, as {email: {name, ticket_url}}. ticket_url is their own ticket's page."""
     out = {}
     for t in Ticket.objects.filter(event=event, payment_status__in=HOLDER_STATUSES):
         email = (t.current_owner_email or '').strip().lower()
         if email and email not in out:
-            out[email] = {'email': email, 'user_id': None, 'name': t.current_owner_name or ''}
+            out[email] = {
+                'email': email, 'user_id': None, 'name': t.current_owner_name or '',
+                'ticket_url': f"{settings.SITE_URL.rstrip('/')}/ticket/{t.ticket_id}",
+            }
     return out
 
 
@@ -97,6 +101,8 @@ def _mail_for(message, person, organizer, card, community_url, is_test=False):
     unfollow_url = None
     if message.kind == Message.KIND_ANNOUNCE and person.get('user_id'):
         unfollow_url = f"{_frontend()}/unfollow?t={unfollow_token(person['user_id'], organizer.pk)}"
+    if card and message.kind == Message.KIND_UPDATE and person.get('ticket_url'):
+        card = {**card, 'ticket_url': person['ticket_url']}   # each person's button opens their own ticket
     return organizer_message_email(
         name=person.get('name') or '', organizer_name=_organizer_name(organizer), kind=message.kind,
         subject=message.subject, body=message.body, event=card, unfollow_url=unfollow_url,

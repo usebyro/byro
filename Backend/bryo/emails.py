@@ -698,28 +698,41 @@ def organizer_message_email(name, organizer_name, kind, subject, body, event=Non
     {{name}} in the subject or message becomes the recipient's first name. `event` (a dict) adds an event card.
     """
     subject = merge_name(subject, name)
-    body = merge_name(body, name)
+    from . import message_html
     from .message_format import blocks, inline_html, to_text
-    link_style = f"color:{BRAND};text-decoration:underline;"
-    html_paras = ""
-    for block_kind, value in blocks(body):
-        if block_kind == "ul":
-            items = "".join(f'<li style="margin:0 0 6px;">{inline_html(i, link_style)}</li>' for i in value)
-            html_paras += (f'<ul style="margin:0 0 20px;padding-left:22px;font-size:16px;line-height:1.6;'
-                           f'color:{BODY};">{items}</ul>')
-        else:
-            html_paras += _lead("<br>".join(inline_html(line, link_style) for line in value.split("\n")))
-    text_paras = to_text(body)
+    if message_html.looks_like_html(body):
+        # Written in the rich-text editor: HTML, cleaned to the tags it can make. {{name}} is filled in inside
+        # each piece of text, where the name is escaped, so it can never add markup.
+        html_paras = message_html.to_email_html(
+            body, INK, BODY, BRAND, HAIRLINE, merge=lambda t: merge_name(t, name),
+        )
+        text_paras = message_html.to_text(body, merge=lambda t: merge_name(t, name))
+    else:
+        body = merge_name(body, name)
+        link_style = f"color:{BRAND};text-decoration:underline;"
+        html_paras = ""
+        for block_kind, value in blocks(body):
+            if block_kind == "ul":
+                items = "".join(f'<li style="margin:0 0 6px;">{inline_html(i, link_style)}</li>' for i in value)
+                html_paras += (f'<ul style="margin:0 0 20px;padding-left:22px;font-size:16px;line-height:1.6;'
+                               f'color:{BODY};">{items}</ul>')
+            else:
+                html_paras += _lead("<br>".join(inline_html(line, link_style) for line in value.split("\n")))
+        text_paras = to_text(body)
     paragraphs = [p for p in text_paras.split("\n\n") if p.strip()]
     organiser = _h(organizer_name)
     card = ""
-    if event:
+    if event and kind == "update":
+        # An update goes to people who already have a ticket: no date, time or venue (the organiser says what
+        # changed in the message), just a button to their own ticket (the event page when there isn't one, as
+        # in the organiser's test copy).
+        card = _btn_row(_btn(event.get("ticket_url") or event["url"], "View ticket"))
+    elif event:
         when = " \u00b7 ".join(x for x in [event.get("date"), event.get("time")] if x)
         rows = [("Date", _h(when))] if when else []
         if event.get("location"):
             rows.append(("Venue", _h(event["location"])))
-        # An update goes to people who already have a ticket, so it must not ask them to buy one.
-        card = (_rows(rows) if rows else "") + _btn_row(_btn(event["url"], "View event" if kind == "update" else "Get tickets"))
+        card = (_rows(rows) if rows else "") + _btn_row(_btn(event["url"], "Get tickets"))
     elif community_url:
         card = _btn_row(_btn(community_url, f"See {organiser}", primary=False))
     badge = _badge("Event update", BRAND, BRAND_BG) if kind == "update" else _badge("Announcement", BRAND, BRAND_BG)
@@ -741,8 +754,10 @@ def organizer_message_email(name, organizer_name, kind, subject, body, event=Non
         preheader=_h((paragraphs[0] if paragraphs else subject)[:110]),
     )
     text = f"{text_paras}\n"
-    if event:
-        text += f"\n{'Event page' if kind == 'update' else 'Get tickets'}: {event['url']}\n"
+    if event and kind == "update":
+        text += f"\nView ticket: {event.get('ticket_url') or event['url']}\n"
+    elif event:
+        text += f"\nGet tickets: {event['url']}\n"
     if kind != "update" and unfollow_url:
         text += f"\nUnfollow: {unfollow_url}\n"
     text += f"\n{organizer_name} via Byro"

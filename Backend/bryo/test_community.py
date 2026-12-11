@@ -394,6 +394,42 @@ class MessageTests(CommunityBase):
         self.assertIn('Hi Ada,', args[3])
         self.assertNotIn('{{', args[2])
 
+    def test_a_message_from_the_editor_is_cleaned_before_it_is_saved_and_sent(self):
+        person = self.follower('ada@example.com')
+        UserProfile.objects.filter(user=person).update(display_name='Ada Obi')
+        res = self.post(body='<p onclick="x()">Hi {{name}}</p><script>alert(1)</script><ul><li><p>one</p></li></ul>'
+                             '<p><a href="javascript:alert(1)">go</a> <a href="https://example.com">ok</a></p>')
+        self.assertEqual(res.status_code, 201, res.content)
+        saved = Message.objects.latest('pk').body
+        for bad in ('onclick', '<script', 'alert', 'javascript:'):
+            self.assertNotIn(bad, saved)
+        self.assertIn('<ul><li><p>one</p></li></ul>', saved)
+        html, text = self.mail.call_args_list[0].args[2], self.mail.call_args_list[0].args[3]
+        self.assertIn('Hi Ada', html)
+        self.assertIn('<li ', html)
+        self.assertIn('- one', text)
+        self.assertIn('ok (https://example.com)', text)
+
+    def test_the_length_limit_counts_words_not_tags(self):
+        self.follower('ada@example.com')
+        paragraph = '<p>' + 'a' * 100 + '</p>'
+        self.assertEqual(self.post(body=paragraph * 45).status_code, 201)          # 4,500 characters of text, much more HTML
+        self.assertEqual(self.post(body=paragraph * 51).status_code, 400)          # 5,100 characters of text
+        self.assertEqual(self.post(body='<p></p><p> </p>').status_code, 400)       # nothing to say
+
+    def test_each_ticket_holder_gets_a_button_to_their_own_ticket_in_an_event_update(self):
+        ada = ticket(self.event, email='ada@example.com')
+        tunde = ticket(self.event, email='tunde@example.com')
+        res = self.post(kind='update', audience='event', event=self.event.slug, body='<p>Doors move to 7.</p>')
+        self.assertEqual(res.status_code, 201)
+        by_person = {c.args[0]: c.args[2] for c in self.mail.call_args_list}
+        self.assertIn(f'/ticket/{ada.ticket_id}', by_person['ada@example.com'])
+        self.assertNotIn(str(tunde.ticket_id), by_person['ada@example.com'])
+        self.assertIn(f'/ticket/{tunde.ticket_id}', by_person['tunde@example.com'])
+        for html in by_person.values():
+            self.assertIn('View ticket', html)
+            self.assertNotIn('Get tickets', html)
+
     def test_name_tag_falls_back_to_there(self):
         from .emails import merge_name
         self.assertEqual(merge_name('Hi {{name}},', ''), 'Hi there,')

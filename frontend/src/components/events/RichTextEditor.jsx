@@ -3,7 +3,7 @@
 import { useEditor, EditorContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Placeholder from "@tiptap/extension-placeholder";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   TextBoldIcon,
@@ -13,6 +13,8 @@ import {
   ListViewIcon,
   LeftToRightListNumberIcon,
   MinusSignIcon,
+  Link01Icon,
+  Unlink01Icon,
 } from "@hugeicons/core-free-icons";
 
 const ToolbarButton = ({ onClick, active, title, children }) => (
@@ -33,11 +35,27 @@ const ToolbarButton = ({ onClick, active, title, children }) => (
   </button>
 );
 
-export default function RichTextEditor({ value, onChange, placeholder = "Tell attendees what to expect..." }) {
+// Make what was typed into an address people can open: https:// added when missing, nothing but http(s) allowed.
+export function toLinkHref(input) {
+  const raw = String(input || "").trim();
+  if (!raw) return "";
+  const withScheme = /^[a-z][a-z0-9+.-]*:/i.test(raw) ? raw : `https://${raw.replace(/^\/\//, "")}`;
+  return /^https?:\/\/[^\s<>"']+$/i.test(withScheme) ? withScheme : "";
+}
+
+/**
+ * `links` adds a Link button (the event description keeps working without it), and `onEditor` hands the
+ * editor to the page, for things like inserting {{name}} where the cursor is.
+ */
+export default function RichTextEditor({ value, onChange, placeholder = "Tell attendees what to expect...", links = false, onEditor }) {
+  const [linkOpen, setLinkOpen] = useState(false);
+  const [linkUrl, setLinkUrl] = useState("");
+  const [linkError, setLinkError] = useState("");
   const editor = useEditor({
     extensions: [
       StarterKit.configure({
         heading: { levels: [2, 3] },
+        ...(links ? { link: { openOnClick: false, autolink: false, protocols: ["http", "https"] } } : {}),
       }),
       Placeholder.configure({ placeholder }),
     ],
@@ -53,6 +71,34 @@ export default function RichTextEditor({ value, onChange, placeholder = "Tell at
       onChange(html);
     },
   });
+
+  useEffect(() => {
+    if (onEditor) onEditor(editor);
+  }, [editor, onEditor]);
+
+  const startLink = () => {
+    if (editor.isActive("link")) {
+      editor.chain().focus().extendMarkRange("link").unsetLink().run();
+      return;
+    }
+    setLinkUrl("");
+    setLinkError("");
+    setLinkOpen(true);
+  };
+  const applyLink = () => {
+    const href = toLinkHref(linkUrl);
+    if (!href) {
+      setLinkError("Enter a web address, like example.com");
+      return;
+    }
+    const chain = editor.chain().focus();
+    if (editor.state.selection.empty && !editor.isActive("link")) {
+      chain.insertContent({ type: "text", text: href, marks: [{ type: "link", attrs: { href } }] }).run();
+    } else {
+      chain.extendMarkRange("link").setLink({ href }).run();
+    }
+    setLinkOpen(false);
+  };
 
   // Sync value when editing (pre-fill from initialData)
   useEffect(() => {
@@ -125,7 +171,47 @@ export default function RichTextEditor({ value, onChange, placeholder = "Tell at
         >
           <HugeiconsIcon icon={MinusSignIcon} size={14} color="currentColor" />
         </ToolbarButton>
+
+        {links && (
+          <>
+            <div className="w-px h-4 bg-gray-200 mx-1" />
+            <ToolbarButton
+              onClick={startLink}
+              active={editor.isActive("link") || linkOpen}
+              title={editor.isActive("link") ? "Remove link" : "Add a link"}
+            >
+              <HugeiconsIcon icon={editor.isActive("link") ? Unlink01Icon : Link01Icon} size={14} color="currentColor" />
+            </ToolbarButton>
+          </>
+        )}
       </div>
+
+      {links && linkOpen && (
+        <div className="flex flex-wrap items-center gap-2 border-b border-gray-100 bg-gray-50/60 px-3 py-2">
+          <label htmlFor="editor-link-url" className="sr-only">Web address</label>
+          <input
+            id="editor-link-url"
+            autoFocus
+            value={linkUrl}
+            onChange={(e) => { setLinkUrl(e.target.value); if (linkError) setLinkError(""); }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") { e.preventDefault(); applyLink(); }
+              if (e.key === "Escape") { e.preventDefault(); setLinkOpen(false); editor.commands.focus(); }
+            }}
+            placeholder="Paste a web address"
+            inputMode="url"
+            autoComplete="off"
+            className="h-9 min-w-0 grow rounded-lg border border-gray-200 bg-white px-2.5 text-sm text-gray-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+          />
+          <button type="button" onClick={applyLink} className="h-9 rounded-lg bg-blue-600 px-3 text-sm font-semibold text-white hover:bg-blue-700">
+            Add link
+          </button>
+          <button type="button" onClick={() => { setLinkOpen(false); editor.commands.focus(); }} className="h-9 rounded-lg px-2 text-sm font-semibold text-gray-500 hover:text-gray-800">
+            Cancel
+          </button>
+          {linkError && <p role="alert" className="m-0 basis-full text-xs text-red-600">{linkError}</p>}
+        </div>
+      )}
 
       <EditorContent editor={editor} />
     </div>

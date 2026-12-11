@@ -8,7 +8,8 @@ import EventImage from "@/components/brand/EventImage";
 import SectionError from "@/components/dashboard/v2/SectionError";
 import BusyButton, { useButtonResult } from "@/components/dashboard/v2/BusyButton";
 import { dayParts, formatTime } from "@/lib/eventFormat";
-import FormattedMessage, { addLink, toggleBullets, wrapSelection } from "@/lib/messageFormat";
+import RichTextEditor from "@/components/events/RichTextEditor";
+import { messageText, sanitizeMessageHtml } from "@/lib/messageFormat";
 
 const KINDS = [
   { id: "announce", title: "Announcement", sub: "New events and news. People can unsubscribe." },
@@ -214,7 +215,11 @@ export default function MessagesPage() {
   const [body, setBody] = useState(BLANK.body);
   const [attach, setAttach] = useState(false);
   const [attachSlug, setAttachSlug] = useState("");
-  const bodyRef = useRef(null);
+  // The editor (shared with the event description) and a counter that restarts it after the message is sent.
+  const editorRef = useRef(null);
+  const [editorKey, setEditorKey] = useState(0);
+  const handleEditor = useCallback((ed) => { editorRef.current = ed; }, []);
+  const clearBody = () => { setBody(BLANK.body); setEditorKey((k) => k + 1); };
 
   useEffect(() => {
     document.title = "Messages | Byro";
@@ -297,11 +302,13 @@ export default function MessagesPage() {
   const pickKind = (id) => {
     setKind(id);
     setSubject(BLANK.subject);
-    setBody(BLANK.body);
+    clearBody();
     if (id === "update") setAttach(false);
   };
 
-  const draftDirty = subject.trim() !== "" || body.trim() !== "";
+  const bodyText = messageText(body);
+  const overLimit = bodyText.length > BODY_MAX;
+  const draftDirty = subject.trim() !== "" || bodyText !== "";
   useEffect(() => {
     if (!draftDirty) return;
     const guard = (e) => {
@@ -312,7 +319,7 @@ export default function MessagesPage() {
     return () => window.removeEventListener("beforeunload", guard);
   }, [draftDirty]);
 
-  const hasDraft = Boolean(subject.trim() && body.trim());
+  const hasDraft = Boolean(subject.trim() && bodyText && !overLimit);
   const canSend = Boolean(!data?.blocked && hasDraft && activeAudience && (activeAudience.count ?? 0) > 0);
 
   const payload = (extra = {}) => ({
@@ -321,43 +328,15 @@ export default function MessagesPage() {
     event: isAnnounce ? (attach ? attachEvent?.slug : undefined) : activeAudience?.id,
     attach_event: showCard,
     subject: subject.trim(),
-    body: body.trim(),
+    body: bodyText ? body.trim() : "",
     ...extra,
   });
 
   // Put {{name}} where the cursor is, so the organiser can greet people by first name if they want to.
   const insertName = () => {
-    const el = bodyRef.current;
-    const start = el?.selectionStart ?? body.length;
-    const end = el?.selectionEnd ?? body.length;
-    setBody(body.slice(0, start) + NAME_TAG + body.slice(end));
-    requestAnimationFrame(() => {
-      el?.focus();
-      el?.setSelectionRange(start + NAME_TAG.length, start + NAME_TAG.length);
-    });
-  };
-
-  // Formatting: **bold**, _italic_, [link](https://...) and "- " bullets. They are plain characters in the message,
-  // and the email and preview turn them into the real thing (see lib/messageFormat).
-  const edit = (change) => {
-    const el = bodyRef.current;
-    const start = el?.selectionStart ?? body.length;
-    const end = el?.selectionEnd ?? body.length;
-    const { text, from, to } = change(body, start, end);
-    if (text.length > BODY_MAX) return;
-    setBody(text);
-    requestAnimationFrame(() => {
-      el?.focus();
-      el?.setSelectionRange(from, to);
-    });
-  };
-  const wrap = (mark, placeholder) => edit((t, s, e) => wrapSelection(t, s, e, mark, placeholder));
-  const addLinkAtSelection = () => edit(addLink);
-  const toggleBulletsAtSelection = () => edit(toggleBullets);
-  const onBodyKeyDown = (ev) => {
-    if (!(ev.metaKey || ev.ctrlKey) || ev.shiftKey || ev.altKey) return;
-    if (ev.key === "b") { ev.preventDefault(); wrap("**", "bold text"); }
-    else if (ev.key === "i") { ev.preventDefault(); wrap("_", "italic text"); }
+    const ed = editorRef.current;
+    if (ed) ed.chain().focus().insertContent(NAME_TAG).run();
+    else setBody((b) => b + NAME_TAG);
   };
 
   const [testResult, flashTest] = useButtonResult();
@@ -390,7 +369,7 @@ export default function MessagesPage() {
       await API.sendMessage(payload());
       toast.success(`Sending to ${people(count)}`, { description: "It can take a few minutes to reach everyone." });
       setSubject(BLANK.subject);
-      setBody(BLANK.body);
+      clearBody();
       setAttach(false);
       flashSend("done");
       await load();
@@ -431,7 +410,7 @@ export default function MessagesPage() {
       await API.sendMessage(payload({ scheduled_for: iso }));
       toast.success("Message scheduled", { description: whenLabel(iso) });
       setSubject(BLANK.subject);
-      setBody(BLANK.body);
+      clearBody();
       setAttach(false);
       setScheduleOpen(false);
       setScheduleAt("");
@@ -553,26 +532,20 @@ export default function MessagesPage() {
           </label>
 
           <div className="flex flex-col gap-2">
-            <label htmlFor="message-body" className="v-lbl">Message</label>
-            <div role="toolbar" aria-label="Formatting" className="flex flex-wrap items-center gap-1.5">
-              <button type="button" onClick={() => wrap("**", "bold text")} aria-label="Bold" title="Bold (Ctrl or Cmd + B)" className="v-btn v-btn-s v-btn-sm min-w-9 font-extrabold">B</button>
-              <button type="button" onClick={() => wrap("_", "italic text")} aria-label="Italic" title="Italic (Ctrl or Cmd + I)" className="v-btn v-btn-s v-btn-sm min-w-9 italic">I</button>
-              <button type="button" onClick={addLinkAtSelection} aria-label="Add a link" title="Add a link" className="v-btn v-btn-s v-btn-sm">Link</button>
-              <button type="button" onClick={toggleBulletsAtSelection} aria-label="Bulleted list" title="Bulleted list" className="v-btn v-btn-s v-btn-sm">List</button>
-            </div>
-            <textarea
-              id="message-body"
-              ref={bodyRef}
+            <span className="v-lbl">Message</span>
+            <RichTextEditor
+              key={editorKey}
               value={body}
-              onChange={(e) => setBody(e.target.value)}
-              onKeyDown={onBodyKeyDown}
-              name="body"
-              autoComplete="off"
-              rows={7}
-              maxLength={BODY_MAX}
+              onChange={setBody}
               placeholder="Write your message…"
-              className="v-input font-medium"
+              links
+              onEditor={handleEditor}
             />
+            {overLimit && (
+              <p role="alert" className="m-0 text-[13px] font-semibold text-[#B42318]">
+                That’s too long to send: {bodyText.length.toLocaleString()} of {BODY_MAX.toLocaleString()} characters.
+              </p>
+            )}
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
               <button type="button" onClick={insertName} className="v-btn v-btn-s v-btn-sm">
                 Add first name
@@ -702,9 +675,14 @@ export default function MessagesPage() {
               </span>
             </div>
             <div className="flex flex-col gap-4 p-5">
-              <div className={`flex flex-col gap-3 text-[15px] leading-[1.6] ${body.trim() ? "text-body" : "text-faint"}`}>
-                {body.trim() ? <FormattedMessage body={withSample(body)} /> : <p className="m-0">Your message will show here.</p>}
-              </div>
+              {body.trim() ? (
+                <div
+                  className="flex flex-col gap-3 text-[15px] leading-[1.6] text-body break-words [&_a]:font-semibold [&_a]:text-brand [&_a]:underline [&_h2]:m-0 [&_h2]:text-[19px] [&_h2]:font-extrabold [&_h2]:text-ink [&_h3]:m-0 [&_h3]:text-[16px] [&_h3]:font-extrabold [&_h3]:text-ink [&_hr]:my-1 [&_hr]:border-hairline [&_li>p]:m-0 [&_li]:my-1 [&_ol]:m-0 [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:m-0 [&_ul]:m-0 [&_ul]:list-disc [&_ul]:pl-5"
+                  dangerouslySetInnerHTML={{ __html: sanitizeMessageHtml(withSample(body)) }}
+                />
+              ) : (
+                <p className="m-0 text-[15px] leading-[1.6] text-faint">Your message will show here.</p>
+              )}
               {showCard && attachEvent && (
                 <div className="v-bf overflow-hidden rounded-2xl bg-[#F6F8FB]">
                   <div className="relative h-[140px] bg-mist">
@@ -713,9 +691,9 @@ export default function MessagesPage() {
                   <div className="flex items-center gap-3 px-4 py-3.5">
                     <span className="flex min-w-0 flex-1 flex-col">
                       <span className="truncate text-[15px] font-extrabold">{attachEvent.name}</span>
-                      <span className="v-hint truncate">{eventLine(attachEvent)}</span>
+                      {isAnnounce && <span className="v-hint truncate">{eventLine(attachEvent)}</span>}
                     </span>
-                    <span className="v-btn v-btn-p v-btn-sm pointer-events-none" aria-hidden="true">{isAnnounce ? "Get tickets" : "View event"}</span>
+                    <span className="v-btn v-btn-p v-btn-sm pointer-events-none" aria-hidden="true">{isAnnounce ? "Get tickets" : "View ticket"}</span>
                   </div>
                 </div>
               )}

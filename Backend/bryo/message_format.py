@@ -5,7 +5,8 @@ The small formatting an organiser can use in a message to their community.
 
 Anything else is plain text. Nothing the organiser types is ever treated as HTML: it is escaped first, and
 only the markers above become tags. Links must start with http:// or https://.
-The same rules are in frontend/src/lib/messageFormat.jsx, which draws the preview.
+This is the older way: the composer now uses the rich-text editor and sends HTML (see message_html.py). It stays
+so messages written with these markers, and plain text, keep looking right.
 """
 import re
 from html import escape
