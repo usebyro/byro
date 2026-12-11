@@ -18,7 +18,7 @@ const SOURCE_LABEL = { tickets: "Tickets", merch: "Merch", refunds: "Refunds", w
 // Where a payout stands, as the line under it: [text, colour, weight].
 const PAYOUT_STATE = {
   paid: ["Paid", "#1F7A52", 700],
-  pending: ["Pending. Sent the same day", "#8A4B00", 700],
+  pending: ["Pending. On its way to your bank", "#8A4B00", 700],
   on_hold: ["On hold. Byro is reviewing it", "#8A4B00", 700],
   unpaid: ["Unpaid. Returned to your balance", "#B42318", 700],
 };

@@ -241,7 +241,7 @@ export default function StudioPayouts() {
         account_name: bankDetails.accountName,
       });
       toast.success("Withdrawal requested", {
-        description: `${fmt(amount)} goes to ${bankDetails.bankName} today.`,
+        description: `${fmt(amount)} is on its way to ${bankDetails.bankName}.`,
       });
       setWithdrawAmount("");
       setConfirming(false);
