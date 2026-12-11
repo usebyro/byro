@@ -215,6 +215,35 @@ class OrganizerMessageTests(SimpleTestCase):
         self.assertNotIn("<em>", mail["html"])
         self.assertIn("snake_case_names", mail["html"])
 
+    CARD = {"date": "Sat 5 Dec", "time": "6:00 PM", "location": "Yaba", "url": "https://usebyro.com/discover/x"}
+
+    def test_an_event_update_does_not_ask_ticket_holders_to_get_tickets(self):
+        mail = e.organizer_message_email("Ada", "GDGoC", "update", "Venue changed", "New venue.", event=self.CARD)
+        self.assertNotIn("Get tickets", mail["html"])
+        self.assertNotIn("Get tickets", mail["text"])
+        self.assertIn("View event", mail["html"])
+        self.assertIn("https://usebyro.com/discover/x", mail["text"])
+
+    def test_an_event_update_keeps_its_own_badge_and_footer_whatever_the_message_looks_like(self):
+        for body in ("Plain text.", "Intro\n- a\n- b", "**Bold** text\n\n- last block is a list"):
+            mail = e.organizer_message_email("Ada", "GDGoC", "update", "Venue changed", body, unfollow_url="https://u/unfollow")
+            self.assertIn("Event update", mail["html"], body)
+            self.assertNotIn("Announcement", mail["html"], body)
+            self.assertIn("you have a ticket for this event", mail["html"], body)
+            self.assertNotIn("unfollow", mail["html"].lower(), body)
+            self.assertNotIn("Unfollow", mail["text"], body)
+
+    def test_an_announcement_keeps_its_badge_and_unfollow_link_with_lists_and_links(self):
+        mail = e.organizer_message_email("Ada", "GDGoC", "announce", "News", "- a\n- b", unfollow_url="https://u/unfollow")
+        self.assertIn("Announcement", mail["html"])
+        self.assertIn("https://u/unfollow", mail["html"])
+        self.assertIn("Unfollow: https://u/unfollow", mail["text"])
+
+    def test_an_announcement_still_has_the_get_tickets_button(self):
+        mail = e.organizer_message_email("Ada", "GDGoC", "announce", "New event", "Come.", event=self.CARD)
+        self.assertIn("Get tickets", mail["html"])
+        self.assertIn("Get tickets: https://usebyro.com/discover/x", mail["text"])
+
     def test_plain_messages_are_unchanged(self):
         mail = self.mail("Line one\nline two\n\nSecond paragraph.")
         self.assertIn("Line one<br>line two", mail["html"])
