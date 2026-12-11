@@ -715,7 +715,7 @@ export default function MessagesPage() {
                       <span className="truncate text-[15px] font-extrabold">{attachEvent.name}</span>
                       <span className="v-hint truncate">{eventLine(attachEvent)}</span>
                     </span>
-                    <span className="v-btn v-btn-p v-btn-sm pointer-events-none" aria-hidden="true">Get tickets</span>
+                    <span className="v-btn v-btn-p v-btn-sm pointer-events-none" aria-hidden="true">{isAnnounce ? "Get tickets" : "View event"}</span>
                   </div>
                 </div>
               )}

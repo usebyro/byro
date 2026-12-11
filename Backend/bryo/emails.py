@@ -702,8 +702,8 @@ def organizer_message_email(name, organizer_name, kind, subject, body, event=Non
     from .message_format import blocks, inline_html, to_text
     link_style = f"color:{BRAND};text-decoration:underline;"
     html_paras = ""
-    for kind, value in blocks(body):
-        if kind == "ul":
+    for block_kind, value in blocks(body):
+        if block_kind == "ul":
             items = "".join(f'<li style="margin:0 0 6px;">{inline_html(i, link_style)}</li>' for i in value)
             html_paras += (f'<ul style="margin:0 0 20px;padding-left:22px;font-size:16px;line-height:1.6;'
                            f'color:{BODY};">{items}</ul>')
@@ -718,7 +718,8 @@ def organizer_message_email(name, organizer_name, kind, subject, body, event=Non
         rows = [("Date", _h(when))] if when else []
         if event.get("location"):
             rows.append(("Venue", _h(event["location"])))
-        card = (_rows(rows) if rows else "") + _btn_row(_btn(event["url"], "Get tickets"))
+        # An update goes to people who already have a ticket, so it must not ask them to buy one.
+        card = (_rows(rows) if rows else "") + _btn_row(_btn(event["url"], "View event" if kind == "update" else "Get tickets"))
     elif community_url:
         card = _btn_row(_btn(community_url, f"See {organiser}", primary=False))
     badge = _badge("Event update", BRAND, BRAND_BG) if kind == "update" else _badge("Announcement", BRAND, BRAND_BG)
@@ -741,7 +742,7 @@ def organizer_message_email(name, organizer_name, kind, subject, body, event=Non
     )
     text = f"{text_paras}\n"
     if event:
-        text += f"\nGet tickets: {event['url']}\n"
+        text += f"\n{'Event page' if kind == 'update' else 'Get tickets'}: {event['url']}\n"
     if kind != "update" and unfollow_url:
         text += f"\nUnfollow: {unfollow_url}\n"
     text += f"\n{organizer_name} via Byro"
