@@ -722,13 +722,16 @@ def organizer_message_email(name, organizer_name, kind, subject, body, event=Non
     paragraphs = [p for p in text_paras.split("\n\n") if p.strip()]
     organiser = _h(organizer_name)
     card = ""
-    if event:
+    if event and kind == "update":
+        # An update goes to people who already have a ticket: no date and time (the organiser says what changed
+        # in the message) and no button, only the venue when there is one.
+        card = _rows([("Venue", _h(event["location"]))]) if event.get("location") else ""
+    elif event:
         when = " \u00b7 ".join(x for x in [event.get("date"), event.get("time")] if x)
         rows = [("Date", _h(when))] if when else []
         if event.get("location"):
             rows.append(("Venue", _h(event["location"])))
-        # An update goes to people who already have a ticket, so it must not ask them to buy one.
-        card = (_rows(rows) if rows else "") + _btn_row(_btn(event["url"], "View event" if kind == "update" else "Get tickets"))
+        card = (_rows(rows) if rows else "") + _btn_row(_btn(event["url"], "Get tickets"))
     elif community_url:
         card = _btn_row(_btn(community_url, f"See {organiser}", primary=False))
     badge = _badge("Event update", BRAND, BRAND_BG) if kind == "update" else _badge("Announcement", BRAND, BRAND_BG)
@@ -750,8 +753,11 @@ def organizer_message_email(name, organizer_name, kind, subject, body, event=Non
         preheader=_h((paragraphs[0] if paragraphs else subject)[:110]),
     )
     text = f"{text_paras}\n"
-    if event:
-        text += f"\n{'Event page' if kind == 'update' else 'Get tickets'}: {event['url']}\n"
+    if event and kind == "update":
+        if event.get("location"):
+            text += f"\nVenue: {event['location']}\n"
+    elif event:
+        text += f"\nGet tickets: {event['url']}\n"
     if kind != "update" and unfollow_url:
         text += f"\nUnfollow: {unfollow_url}\n"
     text += f"\n{organizer_name} via Byro"

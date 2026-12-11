@@ -691,9 +691,11 @@ export default function MessagesPage() {
                   <div className="flex items-center gap-3 px-4 py-3.5">
                     <span className="flex min-w-0 flex-1 flex-col">
                       <span className="truncate text-[15px] font-extrabold">{attachEvent.name}</span>
-                      <span className="v-hint truncate">{eventLine(attachEvent)}</span>
+                      {(isAnnounce || attachEvent.location) && (
+                        <span className="v-hint truncate">{isAnnounce ? eventLine(attachEvent) : attachEvent.location}</span>
+                      )}
                     </span>
-                    <span className="v-btn v-btn-p v-btn-sm pointer-events-none" aria-hidden="true">{isAnnounce ? "Get tickets" : "View event"}</span>
+                    {isAnnounce && <span className="v-btn v-btn-p v-btn-sm pointer-events-none" aria-hidden="true">Get tickets</span>}
                   </div>
                 </div>
               )}

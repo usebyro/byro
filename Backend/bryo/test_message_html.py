@@ -91,11 +91,11 @@ class EmailTests(SimpleTestCase):
             self.assertNotIn(bad, mail["html"])
         self.assertIn("go", mail["html"])
 
-    def test_updates_keep_their_badge_footer_and_button_with_html_messages(self):
+    def test_updates_keep_their_badge_and_footer_with_html_messages(self):
         mail = self.mail("<p>Venue changed</p><ul><li><p>new venue</p></li></ul>", kind="update", event=CARD,
                          unfollow_url="https://u/unfollow")
         self.assertIn("Event update", mail["html"])
-        self.assertIn("View event", mail["html"])
+        self.assertNotIn("View event", mail["html"])
         self.assertNotIn("Get tickets", mail["html"])
         self.assertNotIn("nfollow", mail["html"])
 

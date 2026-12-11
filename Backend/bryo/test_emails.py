@@ -217,12 +217,18 @@ class OrganizerMessageTests(SimpleTestCase):
 
     CARD = {"date": "Sat 5 Dec", "time": "6:00 PM", "location": "Yaba", "url": "https://usebyro.com/discover/x"}
 
-    def test_an_event_update_does_not_ask_ticket_holders_to_get_tickets(self):
+    def test_an_event_update_has_no_date_time_or_button_only_the_venue(self):
         mail = e.organizer_message_email("Ada", "GDGoC", "update", "Venue changed", "New venue.", event=self.CARD)
-        self.assertNotIn("Get tickets", mail["html"])
-        self.assertNotIn("Get tickets", mail["text"])
-        self.assertIn("View event", mail["html"])
-        self.assertIn("https://usebyro.com/discover/x", mail["text"])
+        for gone in ("Get tickets", "View event", "Sat 5 Dec", "6:00 PM", ">Date<", "discover/x"):
+            self.assertNotIn(gone, mail["html"], gone)
+            self.assertNotIn(gone, mail["text"], gone)
+        self.assertIn("Yaba", mail["html"])
+        self.assertIn("Venue: Yaba", mail["text"])
+
+    def test_an_event_update_with_a_private_address_has_no_card_at_all(self):
+        mail = e.organizer_message_email("Ada", "GDGoC", "update", "Hi", "Body.", event={**self.CARD, "location": ""})
+        self.assertNotIn("Venue", mail["html"])
+        self.assertIn("Body.", mail["html"])
 
     def test_an_event_update_keeps_its_own_badge_and_footer_whatever_the_message_looks_like(self):
         for body in ("Plain text.", "Intro\n- a\n- b", "**Bold** text\n\n- last block is a list"):
