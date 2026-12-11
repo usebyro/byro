@@ -723,9 +723,10 @@ def organizer_message_email(name, organizer_name, kind, subject, body, event=Non
     organiser = _h(organizer_name)
     card = ""
     if event and kind == "update":
-        # An update goes to people who already have a ticket: no date and time (the organiser says what changed
-        # in the message) and no button, only the venue when there is one.
-        card = _rows([("Venue", _h(event["location"]))]) if event.get("location") else ""
+        # An update goes to people who already have a ticket: no date, time or venue (the organiser says what
+        # changed in the message), just a button to their own ticket (the event page when there isn't one, as
+        # in the organiser's test copy).
+        card = _btn_row(_btn(event.get("ticket_url") or event["url"], "View ticket"))
     elif event:
         when = " \u00b7 ".join(x for x in [event.get("date"), event.get("time")] if x)
         rows = [("Date", _h(when))] if when else []
@@ -754,8 +755,7 @@ def organizer_message_email(name, organizer_name, kind, subject, body, event=Non
     )
     text = f"{text_paras}\n"
     if event and kind == "update":
-        if event.get("location"):
-            text += f"\nVenue: {event['location']}\n"
+        text += f"\nView ticket: {event.get('ticket_url') or event['url']}\n"
     elif event:
         text += f"\nGet tickets: {event['url']}\n"
     if kind != "update" and unfollow_url:

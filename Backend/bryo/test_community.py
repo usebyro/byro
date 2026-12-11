@@ -417,6 +417,19 @@ class MessageTests(CommunityBase):
         self.assertEqual(self.post(body=paragraph * 51).status_code, 400)          # 5,100 characters of text
         self.assertEqual(self.post(body='<p></p><p> </p>').status_code, 400)       # nothing to say
 
+    def test_each_ticket_holder_gets_a_button_to_their_own_ticket_in_an_event_update(self):
+        ada = ticket(self.event, email='ada@example.com')
+        tunde = ticket(self.event, email='tunde@example.com')
+        res = self.post(kind='update', audience='event', event=self.event.slug, body='<p>Doors move to 7.</p>')
+        self.assertEqual(res.status_code, 201)
+        by_person = {c.args[0]: c.args[2] for c in self.mail.call_args_list}
+        self.assertIn(f'/ticket/{ada.ticket_id}', by_person['ada@example.com'])
+        self.assertNotIn(str(tunde.ticket_id), by_person['ada@example.com'])
+        self.assertIn(f'/ticket/{tunde.ticket_id}', by_person['tunde@example.com'])
+        for html in by_person.values():
+            self.assertIn('View ticket', html)
+            self.assertNotIn('Get tickets', html)
+
     def test_name_tag_falls_back_to_there(self):
         from .emails import merge_name
         self.assertEqual(merge_name('Hi {{name}},', ''), 'Hi there,')
