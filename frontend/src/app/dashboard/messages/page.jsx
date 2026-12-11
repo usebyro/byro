@@ -8,6 +8,7 @@ import EventImage from "@/components/brand/EventImage";
 import SectionError from "@/components/dashboard/v2/SectionError";
 import BusyButton, { useButtonResult } from "@/components/dashboard/v2/BusyButton";
 import { dayParts, formatTime } from "@/lib/eventFormat";
+import FormattedMessage, { addLink, toggleBullets, wrapSelection } from "@/lib/messageFormat";
 
 const KINDS = [
   { id: "announce", title: "Announcement", sub: "New events and news. People can unsubscribe." },
@@ -16,6 +17,7 @@ const KINDS = [
 
 // Where each kind of message starts: blank, so the organiser writes it in their own words.
 const BLANK = { subject: "", body: "" };
+const BODY_MAX = 5000;
 
 // {{name}} becomes each person's first name when the email is sent.
 const NAME_TAG = "{{name}}";
@@ -335,6 +337,29 @@ export default function MessagesPage() {
     });
   };
 
+  // Formatting: **bold**, _italic_, [link](https://...) and "- " bullets. They are plain characters in the message,
+  // and the email and preview turn them into the real thing (see lib/messageFormat).
+  const edit = (change) => {
+    const el = bodyRef.current;
+    const start = el?.selectionStart ?? body.length;
+    const end = el?.selectionEnd ?? body.length;
+    const { text, from, to } = change(body, start, end);
+    if (text.length > BODY_MAX) return;
+    setBody(text);
+    requestAnimationFrame(() => {
+      el?.focus();
+      el?.setSelectionRange(from, to);
+    });
+  };
+  const wrap = (mark, placeholder) => edit((t, s, e) => wrapSelection(t, s, e, mark, placeholder));
+  const addLinkAtSelection = () => edit(addLink);
+  const toggleBulletsAtSelection = () => edit(toggleBullets);
+  const onBodyKeyDown = (ev) => {
+    if (!(ev.metaKey || ev.ctrlKey) || ev.shiftKey || ev.altKey) return;
+    if (ev.key === "b") { ev.preventDefault(); wrap("**", "bold text"); }
+    else if (ev.key === "i") { ev.preventDefault(); wrap("_", "italic text"); }
+  };
+
   const [testResult, flashTest] = useButtonResult();
   const [sendResult, flashSend] = useButtonResult();
 
@@ -528,20 +553,26 @@ export default function MessagesPage() {
           </label>
 
           <div className="flex flex-col gap-2">
-            <label className="flex flex-col gap-2">
-              <span className="v-lbl">Message</span>
-              <textarea
-                ref={bodyRef}
-                value={body}
-                onChange={(e) => setBody(e.target.value)}
-                name="body"
-                autoComplete="off"
-                rows={7}
-                maxLength={5000}
-                placeholder="Write your message…"
-                className="v-input font-medium"
-              />
-            </label>
+            <label htmlFor="message-body" className="v-lbl">Message</label>
+            <div role="toolbar" aria-label="Formatting" className="flex flex-wrap items-center gap-1.5">
+              <button type="button" onClick={() => wrap("**", "bold text")} aria-label="Bold" title="Bold (Ctrl or Cmd + B)" className="v-btn v-btn-s v-btn-sm min-w-9 font-extrabold">B</button>
+              <button type="button" onClick={() => wrap("_", "italic text")} aria-label="Italic" title="Italic (Ctrl or Cmd + I)" className="v-btn v-btn-s v-btn-sm min-w-9 italic">I</button>
+              <button type="button" onClick={addLinkAtSelection} aria-label="Add a link" title="Add a link" className="v-btn v-btn-s v-btn-sm">Link</button>
+              <button type="button" onClick={toggleBulletsAtSelection} aria-label="Bulleted list" title="Bulleted list" className="v-btn v-btn-s v-btn-sm">List</button>
+            </div>
+            <textarea
+              id="message-body"
+              ref={bodyRef}
+              value={body}
+              onChange={(e) => setBody(e.target.value)}
+              onKeyDown={onBodyKeyDown}
+              name="body"
+              autoComplete="off"
+              rows={7}
+              maxLength={BODY_MAX}
+              placeholder="Write your message…"
+              className="v-input font-medium"
+            />
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
               <button type="button" onClick={insertName} className="v-btn v-btn-s v-btn-sm">
                 Add first name
@@ -671,9 +702,9 @@ export default function MessagesPage() {
               </span>
             </div>
             <div className="flex flex-col gap-4 p-5">
-              <p className={`m-0 whitespace-pre-line break-words text-[15px] leading-[1.6] ${body.trim() ? "text-body" : "text-faint"}`}>
-                {body.trim() ? withSample(body) : "Your message will show here."}
-              </p>
+              <div className={`flex flex-col gap-3 text-[15px] leading-[1.6] ${body.trim() ? "text-body" : "text-faint"}`}>
+                {body.trim() ? <FormattedMessage body={withSample(body)} /> : <p className="m-0">Your message will show here.</p>}
+              </div>
               {showCard && attachEvent && (
                 <div className="v-bf overflow-hidden rounded-2xl bg-[#F6F8FB]">
                   <div className="relative h-[140px] bg-mist">
