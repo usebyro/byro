@@ -88,7 +88,7 @@ describe("money activity", () => {
     render(<MoneyActivity />);
     await screen.findAllByText("Payout to GTBank ••••4821");
     const items = screen.getAllByRole("listitem");
-    expect(items[0]).toHaveTextContent("Pending. Sent the same day");
+    expect(items[0]).toHaveTextContent("Pending. On its way to your bank");
     expect(items[0]).toHaveTextContent("−₦9,000");
     expect(items[1]).toHaveTextContent("On hold. Byro is reviewing it");
     expect(items[2]).toHaveTextContent("Unpaid. Returned to your balance");
