@@ -699,9 +699,18 @@ def organizer_message_email(name, organizer_name, kind, subject, body, event=Non
     """
     subject = merge_name(subject, name)
     body = merge_name(body, name)
-    paragraphs = [p.strip() for p in str(body or "").replace("\r\n", "\n").split("\n\n") if p.strip()]
-    text_paras = "\n\n".join(paragraphs)
-    html_paras = "".join(_lead(_h(p).replace("\n", "<br>")) for p in paragraphs)
+    from .message_format import blocks, inline_html, to_text
+    link_style = f"color:{BRAND};text-decoration:underline;"
+    html_paras = ""
+    for kind, value in blocks(body):
+        if kind == "ul":
+            items = "".join(f'<li style="margin:0 0 6px;">{inline_html(i, link_style)}</li>' for i in value)
+            html_paras += (f'<ul style="margin:0 0 20px;padding-left:22px;font-size:16px;line-height:1.6;'
+                           f'color:{BODY};">{items}</ul>')
+        else:
+            html_paras += _lead("<br>".join(inline_html(line, link_style) for line in value.split("\n")))
+    text_paras = to_text(body)
+    paragraphs = [p for p in text_paras.split("\n\n") if p.strip()]
     organiser = _h(organizer_name)
     card = ""
     if event:
@@ -727,7 +736,8 @@ def organizer_message_email(name, organizer_name, kind, subject, body, event=Non
         "",
         html_paras + card,
         footer,
-        preheader=paragraphs[0][:110] if paragraphs else subject,
+        # Organiser text: escape it, it is put in the page as it stands.
+        preheader=_h((paragraphs[0] if paragraphs else subject)[:110]),
     )
     text = f"{text_paras}\n"
     if event:

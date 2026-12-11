@@ -182,6 +182,46 @@ class OrganizerMessageTests(SimpleTestCase):
         self.assertIn("First paragraph.", mail["html"])
 
 
+    def mail(self, body):
+        return e.organizer_message_email("Ada Obi", "GDGoC UNILAG", "announce", "Hi", body)
+
+    def test_bold_italic_links_and_bullets_become_formatting(self):
+        mail = self.mail("**Big news** and _small print_.\n\nRead [the details](https://example.com/a_b?x=1&y=2).\n\n"
+                         "Bring:\n- a laptop\n- **your** ID")
+        self.assertIn("<strong>Big news</strong>", mail["html"])
+        self.assertIn("<em>small print</em>", mail["html"])
+        self.assertIn('href="https://example.com/a_b?x=1&amp;y=2"', mail["html"])
+        self.assertIn(">the details</a>", mail["html"])
+        self.assertEqual(mail["html"].count("<li "), 2)
+        self.assertIn("<strong>your</strong>", mail["html"])
+        self.assertIn("Bring:", mail["html"])
+
+    def test_the_text_version_has_no_markers_and_spells_links_out(self):
+        mail = self.mail("**Big news** and _small print_. See [the details](https://example.com).\n\n- one\n- two")
+        self.assertIn("Big news and small print. See the details (https://example.com).", mail["text"])
+        self.assertIn("- one\n- two", mail["text"])
+        self.assertNotIn("**", mail["text"])
+
+    def test_html_typed_by_the_organiser_is_never_treated_as_html(self):
+        mail = self.mail('<script>alert(1)</script> <b>hi</b> [x](javascript:alert(1)) [y](https://a.com/"onmouseover="z)')
+        self.assertNotIn("<script>", mail["html"])
+        self.assertNotIn("<b>", mail["html"])
+        self.assertNotIn('href="javascript', mail["html"])
+        self.assertNotIn('onmouseover="z', mail["html"].replace("&quot;", ""))  # quote can't leave the attribute
+        self.assertIn("&lt;script&gt;", mail["html"])
+
+    def test_underscores_inside_words_and_links_are_left_alone(self):
+        mail = self.mail("Use snake_case_names and see https://example.com/a_b_c today.")
+        self.assertNotIn("<em>", mail["html"])
+        self.assertIn("snake_case_names", mail["html"])
+
+    def test_plain_messages_are_unchanged(self):
+        mail = self.mail("Line one\nline two\n\nSecond paragraph.")
+        self.assertIn("Line one<br>line two", mail["html"])
+        self.assertIn("Second paragraph.", mail["html"])
+        self.assertIn("Line one\nline two\n\nSecond paragraph.", mail["text"])
+
+
 class TicketImageTests(SimpleTestCase):
 
     def test_the_ticket_image_is_a_valid_png_with_the_wide_card_layout(self):
