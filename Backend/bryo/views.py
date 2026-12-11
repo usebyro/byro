@@ -33,6 +33,7 @@ from .models import (
     Notification,
 )
 from . import messaging
+from . import message_html as messaging_html
 from .activity import log_activity
 from .changes import EVENT_FIELDS, TIER_FIELDS, describe, snapshot
 from .event_changes import changes_between, notify_in_background as notify_event_changed, watched
@@ -1914,7 +1915,14 @@ class MessagesView(APIView):
             return bad('Choose what you are sending.')
         if not subject or len(subject) > 200:
             return bad('Add a subject of up to 200 characters.')
-        if not body or len(body) > 5000:
+        if body and messaging_html.looks_like_html(body):
+            # From the rich-text editor: keep only the tags it can make. The 5,000 limit counts the words, not the tags.
+            body = messaging_html.clean(body)
+            if not messaging_html.visible_text(body) and '<hr' not in body:
+                return bad('Add a message of up to 5,000 characters.')
+            if len(messaging_html.visible_text(body)) > 5000 or len(body) > 30000:
+                return bad('Add a message of up to 5,000 characters.')
+        elif not body or len(body) > 5000:
             return bad('Add a message of up to 5,000 characters.')
 
         event = None

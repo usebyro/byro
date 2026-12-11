@@ -698,18 +698,27 @@ def organizer_message_email(name, organizer_name, kind, subject, body, event=Non
     {{name}} in the subject or message becomes the recipient's first name. `event` (a dict) adds an event card.
     """
     subject = merge_name(subject, name)
-    body = merge_name(body, name)
+    from . import message_html
     from .message_format import blocks, inline_html, to_text
-    link_style = f"color:{BRAND};text-decoration:underline;"
-    html_paras = ""
-    for block_kind, value in blocks(body):
-        if block_kind == "ul":
-            items = "".join(f'<li style="margin:0 0 6px;">{inline_html(i, link_style)}</li>' for i in value)
-            html_paras += (f'<ul style="margin:0 0 20px;padding-left:22px;font-size:16px;line-height:1.6;'
-                           f'color:{BODY};">{items}</ul>')
-        else:
-            html_paras += _lead("<br>".join(inline_html(line, link_style) for line in value.split("\n")))
-    text_paras = to_text(body)
+    if message_html.looks_like_html(body):
+        # Written in the rich-text editor: HTML, cleaned to the tags it can make. {{name}} is filled in inside
+        # each piece of text, where the name is escaped, so it can never add markup.
+        html_paras = message_html.to_email_html(
+            body, INK, BODY, BRAND, HAIRLINE, merge=lambda t: merge_name(t, name),
+        )
+        text_paras = message_html.to_text(body, merge=lambda t: merge_name(t, name))
+    else:
+        body = merge_name(body, name)
+        link_style = f"color:{BRAND};text-decoration:underline;"
+        html_paras = ""
+        for block_kind, value in blocks(body):
+            if block_kind == "ul":
+                items = "".join(f'<li style="margin:0 0 6px;">{inline_html(i, link_style)}</li>' for i in value)
+                html_paras += (f'<ul style="margin:0 0 20px;padding-left:22px;font-size:16px;line-height:1.6;'
+                               f'color:{BODY};">{items}</ul>')
+            else:
+                html_paras += _lead("<br>".join(inline_html(line, link_style) for line in value.split("\n")))
+        text_paras = to_text(body)
     paragraphs = [p for p in text_paras.split("\n\n") if p.strip()]
     organiser = _h(organizer_name)
     card = ""
