@@ -27,9 +27,11 @@ function formatTime(time) {
   });
 }
 
-function priceText(ticket) {
-  const n = Number(ticket.ticket_price);
-  return n > 0 ? formatNaira(n) : "Free";
+// What was paid for this ticket, after any discount code. Older responses only have the listed price.
+function priceInfo(ticket) {
+  const listed = Number(ticket.ticket_price) || 0;
+  const paid = ticket.price_paid != null ? Number(ticket.price_paid) : listed;
+  return { text: paid > 0 ? formatNaira(paid) : "Free", was: paid < listed ? formatNaira(listed) : "" };
 }
 
 function status(ticket) {
@@ -117,8 +119,14 @@ export default function TicketCard({ ticket, justStamped = false }) {
                   {ticket.tier_name || "General admission"}
                 </p>
               </div>
-              <span className="shrink-0 text-base font-extrabold text-[#14161C] tabular-nums">
-                {priceText(ticket)}
+              <span className="shrink-0 text-right text-base font-extrabold text-[#14161C] tabular-nums">
+                {priceInfo(ticket).text}
+                {priceInfo(ticket).was && (
+                  <span className="block text-[13px] font-semibold text-[#5B6272] line-through">
+                    <span className="sr-only">Listed price </span>
+                    {priceInfo(ticket).was}
+                  </span>
+                )}
               </span>
             </div>
 

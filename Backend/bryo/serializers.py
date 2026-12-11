@@ -594,6 +594,7 @@ class TicketSerializer(serializers.ModelSerializer):
     tier_price = serializers.DecimalField(source='tier.price', max_digits=10, decimal_places=2, read_only=True, default=None)
     event_hosted_by = serializers.SerializerMethodField()
     ticket_price = serializers.SerializerMethodField()
+    price_paid = serializers.SerializerMethodField()
     event_cancelled_at = serializers.DateTimeField(source='event.cancelled_at', read_only=True)
     event_cancel_reason = serializers.CharField(source='event.cancel_reason', read_only=True)
     event_category = serializers.CharField(source='event.category', read_only=True)
@@ -603,7 +604,7 @@ class TicketSerializer(serializers.ModelSerializer):
     class Meta:
         model = Ticket
         fields = [
-            'ticket_id', 'event_cancelled_at', 'event_cancel_reason', 'refund', 'event', 'event_name', 'event_slug', 'event_hosted_by', 'ticket_price',
+            'ticket_id', 'event_cancelled_at', 'event_cancel_reason', 'refund', 'event', 'event_name', 'event_slug', 'event_hosted_by', 'ticket_price', 'price_paid',
             'event_date', 'event_time', 'event_location', 'event_address_private', 'event_image_url',
             'tier', 'tier_name', 'tier_price',
             'original_owner_name', 'original_owner_email',
@@ -618,7 +619,7 @@ class TicketSerializer(serializers.ModelSerializer):
             'checked_in', 'checked_in_at', 'qr_token',
             'event_name', 'event_slug', 'event_date', 'event_time',
             'event_location', 'event_address_private', 'event_image_url', 'tier_name', 'tier_price',
-            'event_hosted_by', 'ticket_price',
+            'event_hosted_by', 'ticket_price', 'price_paid',
         ]
 
     def get_stamp_id(self, obj):
@@ -656,6 +657,11 @@ class TicketSerializer(serializers.ModelSerializer):
         """What this ticket cost: its tier's price, else the event's flat price."""
         price = obj.tier.price if obj.tier_id else obj.event.ticket_price
         return str(price)
+
+    def get_price_paid(self, obj):
+        """What the buyer actually paid for this ticket, after any discount code. ticket_price stays the listed price."""
+        from .refunds import ticket_price_paid
+        return str(ticket_price_paid(obj))
 
 class TicketTransferSerializer(serializers.ModelSerializer):
     ticket_details = TicketSerializer(source='ticket', read_only=True)
