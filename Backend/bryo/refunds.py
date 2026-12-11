@@ -90,6 +90,28 @@ def refundable_amount(payment):
     return payment.amount.quantize(Decimal('0.01'))
 
 
+def ticket_price_paid(ticket):
+    """
+    What this one ticket cost the buyer: its price, less its share of any discount code on the order.
+
+    A code takes money off the whole order, so each ticket carries its share of it. A ticket without an order
+    (a free event, or one added by hand) or an order without a discount costs its listed price.
+    """
+    listed = ticket.tier.price if ticket.tier_id else ticket.event.ticket_price
+    listed = Decimal(str(listed or 0))
+    payment = ticket.payment if ticket.payment_id else None
+    meta = (payment.metadata or {}) if payment else {}
+    try:
+        discount = Decimal(str(meta.get('discount_amount') or 0))
+        after = Decimal(str(meta['subtotal']))     # the order's ticket total after the discount (see refundable_amount)
+    except (KeyError, ArithmeticError, ValueError):
+        return listed.quantize(Decimal('0.01'))
+    before = after + discount
+    if discount <= 0 or before <= 0:
+        return listed.quantize(Decimal('0.01'))
+    return (listed * after / before).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+
+
 def _paid_orders(event):
     return Payment.objects.filter(event=event, status='successful').select_related('event')
 

@@ -252,7 +252,8 @@ def send_ticket_confirmation_email(ticket, customer_name, customer_email, event)
     date_str = format_event_date(event.day)
     time_str = format_event_time(event.time_from, event.timezone)
     tier_name = ticket.tier.name if ticket.tier else "General admission"
-    price = ticket.tier.price if ticket.tier else event.ticket_price
+    from .refunds import ticket_price_paid
+    price = ticket_price_paid(ticket)    # what was paid, after any discount code
     buyer = ticket.payment.customer_name if ticket.payment_id else ''
     gifted_by = (
         buyer if ticket.payment_id
