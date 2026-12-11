@@ -129,9 +129,11 @@ interface Props {
   /** A choice made before checkout opened (the "finish my order" email link). */
   initialTierId?: string | number;
   initialQty?: number;
+  /** A discount code from the link (/discover/<slug>?code=EARLYBIRD), applied as checkout opens. */
+  initialPromo?: string;
 }
 
-export default function CheckoutModal({ event, onClose, tiers: tiersProp, initialTierId, initialQty }: Props) {
+export default function CheckoutModal({ event, onClose, tiers: tiersProp, initialTierId, initialQty, initialPromo }: Props) {
   const limitsFor = (tier: TicketTier) => ticketLimits(tier, event);
   const router = useRouter();
   const [step, setStep] = useState(1);
@@ -225,14 +227,14 @@ export default function CheckoutModal({ event, onClose, tiers: tiersProp, initia
     }
     return init;
   });
-  const [promoCode, setPromoCode] = useState("");
+  const [promoCode, setPromoCode] = useState(() => (initialPromo || "").trim().toUpperCase());
   const [appliedPromo, setAppliedPromo] = useState<{
     code: string;
     discountType: "fixed" | "percentage";
     amount: number;
   } | null>(null);
   const [promoError, setPromoError] = useState("");
-  const [isApplyingPromo, setIsApplyingPromo] = useState(false);
+  const [isApplyingPromo, setIsApplyingPromo] = useState(() => !!(initialPromo || "").trim());
   const [promoOpen, setPromoOpen] = useState(false);
 
   /* ── Details ── */
@@ -380,6 +382,10 @@ export default function CheckoutModal({ event, onClose, tiers: tiersProp, initia
       : recipients;
   };
 
+  const promoErrorText = (err: unknown) =>
+    (err as { response?: { data?: { error?: string } } })?.response?.data?.error ||
+    "That code isn't valid or has expired.";
+
   const applyPromo = async () => {
     const code = promoCode.trim();
     if (!code || isApplyingPromo) return;
@@ -395,14 +401,32 @@ export default function CheckoutModal({ event, onClose, tiers: tiersProp, initia
       });
     } catch (err: unknown) {
       setAppliedPromo(null);
-      const message =
-        (err as { response?: { data?: { error?: string } } })?.response?.data?.error ||
-        "That code isn't valid or has expired.";
-      setPromoError(message);
+      setPromoError(promoErrorText(err));
     } finally {
       setIsApplyingPromo(false);
     }
   };
+
+  // A code that came with the link is applied once, as checkout opens. If it isn't valid the box opens
+  // with the code filled in and the reason, so the buyer can fix it or clear it.
+  useEffect(() => {
+    const code = (initialPromo || "").trim();
+    if (!code) return;
+    let live = true;
+    API.validatePromoCode(event.slug, code)
+      .then((result: { code: string; discount_type: "fixed" | "percentage"; amount: string }) => {
+        if (!live) return;
+        setAppliedPromo({ code: result.code, discountType: result.discount_type, amount: parseFloat(result.amount) });
+      })
+      .catch((err: unknown) => {
+        if (!live) return;
+        setPromoOpen(true);
+        setPromoError(promoErrorText(err));
+      })
+      .finally(() => { if (live) setIsApplyingPromo(false); });
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const handlePayment = async () => {
     const attendeeError = validateAttendees();

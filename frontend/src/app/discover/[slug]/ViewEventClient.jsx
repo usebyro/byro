@@ -75,6 +75,8 @@ function OverLinks({ event }) {
 export default function ViewEventClient({ slug, initialEvent = null }) {
   const router = useRouter();
   const searchParams = useSearchParams();
+  // A discount code carried by the link (?code=EARLYBIRD), kept for when checkout opens.
+  const [linkCode] = useState(() => (searchParams.get("code") || "").trim().slice(0, 40));
   const [event, setEvent] = useState(initialEvent);
   const [loading, setLoading] = useState(!initialEvent);
   const [error, setError] = useState("");
@@ -823,7 +825,7 @@ export default function ViewEventClient({ slug, initialEvent = null }) {
         <Footer />
 
         {showCheckout && (
-          <CheckoutModal event={event} onClose={() => setShowCheckout(false)} tiers={realTiers} initialTierId={resume?.tier} initialQty={resume?.qty} />
+          <CheckoutModal event={event} onClose={() => setShowCheckout(false)} tiers={realTiers} initialTierId={resume?.tier} initialQty={resume?.qty} initialPromo={linkCode} />
         )}
 
         {showShareModal && event && (

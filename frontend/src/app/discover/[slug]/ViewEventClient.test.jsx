@@ -15,8 +15,8 @@ vi.mock("@/components/Footer", () => ({ default: () => null }));
 vi.mock("@/components/ReportButton", () => ({ default: () => null }));
 vi.mock("@/components/ShareMenu", () => ({ default: () => null }));
 vi.mock("@/components/checkout/CheckoutModal", () => ({
-  default: ({ initialTierId, initialQty }) => (
-    <div data-testid="checkout" data-tier={initialTierId ?? ""} data-qty={initialQty ?? ""} />
+  default: ({ initialTierId, initialQty, initialPromo }) => (
+    <div data-testid="checkout" data-tier={initialTierId ?? ""} data-qty={initialQty ?? ""} data-promo={initialPromo ?? ""} />
   ),
 }));
 vi.mock("@/components/events/EventPublishedModal", () => ({ default: () => null }));
@@ -145,5 +145,19 @@ describe("event page: cancelled", () => {
     expect(screen.queryByText("This event has ended.")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /get tickets|register/i })).not.toBeInTheDocument();
     expect(screen.getAllByRole("link", { name: "Browse upcoming events" })[0]).toHaveAttribute("href", "/discover");
+  });
+});
+
+describe("event page: discount code link", () => {
+  it("hands the code from the link to checkout", () => {
+    nav.query = "tier=12&qty=1&code=EARLYBIRD";
+    open(event());
+    expect(screen.getByTestId("checkout")).toHaveAttribute("data-promo", "EARLYBIRD");
+  });
+
+  it("passes nothing when the link has no code", () => {
+    nav.query = "tier=12&qty=1";
+    open(event());
+    expect(screen.getByTestId("checkout")).toHaveAttribute("data-promo", "");
   });
 });
