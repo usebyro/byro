@@ -2083,7 +2083,8 @@ class UnfollowByTokenView(APIView):
     throttle_scope = 'follow'
 
     def post(self, request):
-        name = unfollow_from_token(str(request.data.get('token', '')))
+        # Mail providers' one-click unsubscribe POSTs a form body to a URL that carries the token in ?t=.
+        name = unfollow_from_token(str(request.data.get('token') or request.query_params.get('t') or ''))
         if name is None:
             return Response({'error': 'This link is not valid.'}, status=status.HTTP_400_BAD_REQUEST)
         return Response({'unfollowed': True, 'name': name})

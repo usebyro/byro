@@ -12,7 +12,7 @@ from django.db import connection
 from django.db.models import Count
 from django.utils import timezone
 
-from .community import REGULAR_AFTER, _frontend, _organizer_name, _profile_of, unfollow_token
+from .community import REGULAR_AFTER, _frontend, _organizer_name, _profile_of, unfollow_token, unsubscribe_headers
 from .emails import format_event_date, format_event_time, organizer_message_email
 from .mailer import send_email
 from .models import Event, Follow, Message, Stamp, Ticket
@@ -103,11 +103,13 @@ def _mail_for(message, person, organizer, card, community_url, is_test=False):
         unfollow_url = f"{_frontend()}/unfollow?t={unfollow_token(person['user_id'], organizer.pk)}"
     if card and message.kind == Message.KIND_UPDATE and person.get('ticket_url'):
         card = {**card, 'ticket_url': person['ticket_url']}   # each person's button opens their own ticket
-    return organizer_message_email(
+    mail = organizer_message_email(
         name=person.get('name') or '', organizer_name=_organizer_name(organizer), kind=message.kind,
         subject=message.subject, body=message.body, event=card, unfollow_url=unfollow_url,
         community_url=community_url, is_test=is_test,
     )
+    mail['headers'] = unsubscribe_headers(unfollow_url) if unfollow_url and not is_test else None
+    return mail
 
 
 def _context(message):
@@ -136,7 +138,7 @@ def deliver(message, recipients):
             try:
                 mail = _mail_for(message, person, organizer, card, community_url)
                 send_email(person['email'], mail['subject'], mail['html'], mail['text'],
-                           reply_to=organizer.email or None, from_name=name)
+                           reply_to=organizer.email or None, from_name=name, headers=mail.get('headers'))
                 sent += 1
             except Exception:  # one bad address must not stop the rest
                 failed += 1

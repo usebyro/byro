@@ -59,6 +59,17 @@ def unfollow_from_token(token):
     return (profile.display_name if profile else '') or 'this organiser'
 
 
+def unsubscribe_headers(unfollow_url):
+    """List-Unsubscribe (with one-click) for follower emails, so Gmail and Apple Mail show their own Unsubscribe link.
+    The one-click address is the API, since mail providers POST to it with no browser; the token is the same one the footer uses."""
+    token = unfollow_url.split('?t=', 1)[-1]
+    api = getattr(settings, 'API_URL', 'https://byro-production.up.railway.app').rstrip('/')
+    return {
+        'List-Unsubscribe': f'<{api}/api/community/unfollow/?t={token}>, <{unfollow_url}>',
+        'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+    }
+
+
 # -- telling followers about a new event ------------------------------------
 
 def _profile_of(user):
@@ -140,7 +151,8 @@ def notify_followers(event):
             unfollow_url = f"{_frontend()}/unfollow?t={unfollow_token(person.pk, owner.pk)}"
             try:
                 mail = follower_new_event_email(name=name, unfollow_url=unfollow_url, **details)
-                send_email(person.email, mail['subject'], mail['html'], mail['text'])
+                send_email(person.email, mail['subject'], mail['html'], mail['text'],
+                           headers=unsubscribe_headers(unfollow_url))
                 sent += 1
             except Exception:  # one bad address must not stop the rest
                 logger.exception('Could not email follower %s', person.pk)
