@@ -102,6 +102,14 @@ class FollowerEmailTests(CommunityBase):
         self.assertEqual(res.json()['name'], 'Lagos Run Club')
         self.assertFalse(Follow.objects.exists())
 
+    def test_one_click_unsubscribe_from_the_mail_app_works(self):
+        fan = self.fan('fan@example.com')
+        Follow.objects.create(follower=fan, following=self.owner)
+        token = unfollow_token(fan.pk, self.owner.pk)
+        res = self.client.post(f'/api/community/unfollow/?t={token}', {'List-Unsubscribe': 'One-Click'})
+        self.assertEqual(res.status_code, 200)
+        self.assertFalse(Follow.objects.filter(follower=fan, following=self.owner).exists())
+
     def test_a_forged_unfollow_link_is_refused(self):
         fan = self.fan()
         Follow.objects.create(follower=fan, following=self.owner)
@@ -279,6 +287,10 @@ class MessageTests(CommunityBase):
         self.assertEqual(res.status_code, 201)
         self.assertEqual(self.sent_to(), ['a@example.com', 'b@example.com'])
         self.assertIn('/unfollow?t=', self.mail.call_args_list[0].args[2])
+        h = self.mail.call_args_list[0].kwargs['headers']
+        self.assertIn('/api/community/unfollow/?t=', h['List-Unsubscribe'])
+        self.assertIn('/unfollow?t=', h['List-Unsubscribe'])
+        self.assertEqual(h['List-Unsubscribe-Post'], 'List-Unsubscribe=One-Click')
         m = Message.objects.get()
         self.assertEqual((m.status, m.recipients_count, m.sent_count, m.failed_count), ('sent', 2, 2, 0))
 

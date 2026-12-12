@@ -23,7 +23,7 @@ def _display_from(from_name):
     return f"{clean} via Byro <hello@usebyro.com>" if clean else FROM
 
 
-def send_email(to, subject, html, text=None, attachments=None, reply_to=None, from_name=None):
+def send_email(to, subject, html, text=None, attachments=None, reply_to=None, from_name=None, headers=None):
     """
     Send an email using Resend (primary).
     Falls back to Brevo SMTP if Resend's daily limit (100/day free tier) is hit.
@@ -37,6 +37,7 @@ def send_email(to, subject, html, text=None, attachments=None, reply_to=None, fr
             {"filename": str, "content": bytes, "content_type": str}.
         reply_to (str, optional): Where replies go. Defaults to Byro support.
         from_name (str, optional): Shown as "<name> via Byro" when sending for an organiser.
+        headers (dict, optional): Extra mail headers, e.g. List-Unsubscribe.
     """
     if getattr(settings, "LOADTEST_MODE", False):
         return {"provider": "loadtest", "id": None}  # DEBUG-only: send nothing
@@ -53,6 +54,8 @@ def send_email(to, subject, html, text=None, attachments=None, reply_to=None, fr
         }
         if text:
             params["text"] = text
+        if headers:
+            params["headers"] = headers
         if attachments:
             params["attachments"] = [
                 {
@@ -71,17 +74,19 @@ def send_email(to, subject, html, text=None, attachments=None, reply_to=None, fr
         err_str = str(err).lower()
         if "429" in err_str or "rate" in err_str or "limit" in err_str or "too many" in err_str:
             logger.warning(f"[mailer] Resend limit hit, falling back to Brevo — {err}")
-            return _send_via_brevo(to, subject, html, text, attachments, reply_to=reply_to, from_name=from_name)
+            return _send_via_brevo(to, subject, html, text, attachments, reply_to=reply_to, from_name=from_name, headers=headers)
         raise
 
 
-def _send_via_brevo(to, subject, html, text=None, attachments=None, reply_to=None, from_name=None):
+def _send_via_brevo(to, subject, html, text=None, attachments=None, reply_to=None, from_name=None, headers=None):
     """Fallback: send via Brevo SMTP."""
     msg = MIMEMultipart("mixed")
     msg["Subject"] = subject
     msg["From"] = _display_from(from_name)
     msg["To"] = to if isinstance(to, str) else ", ".join(to)
     msg["Reply-To"] = reply_to or REPLY_TO
+    for key, value in (headers or {}).items():
+        msg[key] = value
 
     body = MIMEMultipart("alternative")
     if text:
