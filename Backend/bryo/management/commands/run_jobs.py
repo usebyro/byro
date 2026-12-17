@@ -1,5 +1,6 @@
 """
-Every background job in one command, for a single scheduled service (Railway cron, every 5 minutes):
+Every background job in one command, for a single scheduled service (Railway cron, every 5 minutes).
+Each job runs on its own cadence (see EVERY below), so most runs only do the 5-minute work:
 
     python manage.py run_jobs
 
@@ -21,6 +22,7 @@ Each job runs on its own: one failing is logged and the others still run. The co
 non-zero if any failed, so the host shows the run as failed.
 """
 import logging
+import time
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
@@ -32,15 +34,36 @@ logger = logging.getLogger(__name__)
 LAGOS = ZoneInfo('Africa/Lagos')
 REMINDERS_FROM_HOUR = 9
 
+# How often each job really runs, in 5-minute runs. The host wakes this command every 5 minutes, but only
+# scheduled messages need that precision; the rest do a database sweep that finds nothing nearly every time.
+# Every job is safe to run late (each claims its work once), so the slower ones just wait for their turn.
+EVERY = {
+    'send_scheduled_messages': 1,           # 5 min: organisers pick an exact send time
+    'process_refunds': 3,                   # 15 min: a safety net; the dashboard drives refunds while it is open
+    'process_merch_orders': 3,              # 15 min: reminders are in days, refund retries wait 5 minutes anyway
+    'reconcile_pending_payments': 1,        # every run, but it backs off by payment age itself
+    'send_abandoned_checkout_reminders': 3, # 15 min: reminds after 3 hours
+    'send_sales_summaries': 6,              # 30 min: "from 8 AM" in each person's time zone
+    'send_event_reminders': 6,              # 30 min: "from 09:00 Lagos", once per event
+}
+
+
+def due_jobs(now_ts, force=False):
+    """The jobs whose turn it is. `now_ts` is epoch seconds; the turn counter is the 5-minute slot since 1970."""
+    slot = int(now_ts // 300)
+    return [job for job, every in EVERY.items() if force or slot % every == 0]
+
 
 class Command(BaseCommand):
-    help = 'Run scheduled messages, refunds, merch orders and (from 09:00 Lagos) event reminders. Schedule every 5 minutes.'
+    help = 'Run scheduled messages, refunds, merch orders and (from 09:00 Lagos) event reminders. Schedule every 5 minutes; each job runs on its own cadence.'
+
+    def add_arguments(self, parser):
+        parser.add_argument('--all', action='store_true', help="Run every job now, ignoring the schedule.")
 
     def handle(self, *args, **options):
-        jobs = ['send_scheduled_messages', 'process_refunds', 'process_merch_orders', 'reconcile_pending_payments',
-                'send_abandoned_checkout_reminders', 'send_sales_summaries']
-        if datetime.now(LAGOS).hour >= REMINDERS_FROM_HOUR:
-            jobs.append('send_event_reminders')
+        jobs = due_jobs(time.time(), force=options['all'])
+        if datetime.now(LAGOS).hour < REMINDERS_FROM_HOUR and 'send_event_reminders' in jobs:
+            jobs.remove('send_event_reminders')
 
         failed = []
         for job in jobs:
@@ -51,4 +74,4 @@ class Command(BaseCommand):
                 failed.append(job)
         if failed:
             raise CommandError(f"Failed: {', '.join(failed)}")
-        self.stdout.write(f"Ran: {', '.join(jobs)}")
+        self.stdout.write(f"Ran: {', '.join(jobs) or 'nothing due'}")
