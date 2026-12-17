@@ -259,6 +259,37 @@ class CancelEventTests(RefundTestBase):
         self.assertEqual(self.client.post(url).status_code, 405)
 
 
+class ProcessRefundsJobTests(RefundTestBase):
+    """The scheduled job only visits cancelled events that still have something to send."""
+
+    def run_job(self):
+        from io import StringIO
+        from django.core.management import call_command
+        with patch('bryo.management.commands.process_refunds.process_event_refunds',
+                   return_value={'done': True, 'processed': 0, 'processing': 0, 'waiting': 0, 'failed': 0}) as visit:
+            call_command('process_refunds', stdout=StringIO())
+        return visit
+
+    def test_an_event_with_nothing_left_to_send_is_not_visited(self):
+        paid_order(self.event, subtotal='5000.00', fee='250.00')
+        with patch('bryo.refunds.requests.request', side_effect=FakePaystack()):
+            self.cancel()
+        # Refunds are recorded but wait for an admin to approve them, so the job has nothing to send.
+        self.assertEqual(Refund.objects.filter(event=self.event).first().status, Refund.STATUS_AWAITING)
+        Ticket.objects.filter(event=self.event).update(cancellation_notified_at=timezone.now())
+        self.assertFalse(self.run_job().called)
+        # A buyer who has not been told yet is still picked up.
+        Ticket.objects.filter(event=self.event).update(cancellation_notified_at=None, payment_status='cancelled')
+        self.assertTrue(self.run_job().called)
+
+    def test_approved_refunds_are_picked_up(self):
+        paid_order(self.event, subtotal='5000.00', fee='250.00')
+        Ticket.objects.filter(event=self.event).update(cancellation_notified_at=timezone.now())
+        self.cancel_and_send(FakePaystack(), )
+        Refund.objects.filter(event=self.event).update(status=Refund.STATUS_PENDING)
+        self.assertTrue(self.run_job().called)
+
+
 class AdminSendingTests(RefundTestBase):
     """Only a Byro admin can send refunds, and only after the balance check."""
 

@@ -198,17 +198,32 @@ class PaidButStillPendingTests(PaymentTestBase):
         paid = self.stuck(hours=1, reference='EVT-paid-aaaa')
         unpaid = self.stuck(hours=1, reference='EVT-open-bbbb', checkout_id='chk_open')
         with self.provider(paid, unpaid_ids=['chk_open']):
-            out = self.run_cmd('reconcile_pending_payments')
+            out = self.run_cmd('reconcile_pending_payments', '--no-backoff')
         paid.refresh_from_db(); unpaid.refresh_from_db()
         self.assertEqual(paid.status, 'successful')
         self.assertEqual(paid.tickets_purchased.count(), 2)
         self.assertEqual(unpaid.status, 'pending')
         self.assertIn('1 paid at the provider', out)
 
+    def test_reconcile_backs_off_on_old_unpaid_payments(self):
+        payment = self.stuck(hours=20)
+        from bryo.management.commands.reconcile_pending_payments import due_for_check
+        now = timezone.now()
+        off = next(t for t in range(0, 24 * 300, 300) if not due_for_check(payment, now, t))
+        on = next(t for t in range(0, 24 * 300, 300) if due_for_check(payment, now, t))
+        with patch('bryo.management.commands.reconcile_pending_payments.time.time', return_value=off):
+            with self.provider(payment, unpaid_ids=['chk_paid']) as fetch:
+                self.run_cmd('reconcile_pending_payments')
+            fetch.assert_not_called()
+        with patch('bryo.management.commands.reconcile_pending_payments.time.time', return_value=on):
+            with self.provider(payment, unpaid_ids=['chk_paid']) as fetch:
+                self.run_cmd('reconcile_pending_payments')
+            fetch.assert_called()
+
     def test_reconcile_skips_payments_younger_than_ten_minutes(self):
         payment = self.stuck(hours=0)
         with self.provider(payment) as fetch:
-            self.run_cmd('reconcile_pending_payments')
+            self.run_cmd('reconcile_pending_payments', '--no-backoff')
         fetch.assert_not_called()
 
     def test_reconcile_can_rescue_abandoned_payments_and_dry_run_changes_nothing(self):
@@ -230,7 +245,7 @@ class PaidButStillPendingTests(PaymentTestBase):
         AdminMember.objects.create(email='boss@example.com', role=AdminMember.ROLE_ADMIN)
         payment = self.stuck(hours=1)
         with self.provider(payment):
-            self.run_cmd('reconcile_pending_payments')
+            self.run_cmd('reconcile_pending_payments', '--no-backoff')
         n = Notification.objects.get(kind='payment_recovered', audience='admin')
         self.assertEqual(n.link, f'/payments/{payment.pk}')
         self.assertIn('buyer@example.com', n.body)
@@ -243,8 +258,8 @@ class PaidButStillPendingTests(PaymentTestBase):
         payment = self.stuck(hours=1)
         wrong = lambda cid: FakeBachs(amount='1.00').checkout(cid)
         with patch('bryo.views.bachs.fetch_checkout', side_effect=wrong):
-            self.run_cmd('reconcile_pending_payments')
-            self.run_cmd('reconcile_pending_payments')
+            self.run_cmd('reconcile_pending_payments', '--no-backoff')
+            self.run_cmd('reconcile_pending_payments', '--no-backoff')
         self.assertEqual(Notification.objects.filter(kind='payment_attention').count(), 1)
         payment.refresh_from_db()
         self.assertEqual(payment.status, 'pending')
