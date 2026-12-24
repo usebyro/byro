@@ -8,10 +8,12 @@ event day: the event list, an event, and a ticket with its QR code.
 Not `runserver` (it handles one request at a time). Use gunicorn against a
 Postgres database that resembles production:
 
-    gunicorn api.wsgi:application --workers 4
+    gunicorn api.wsgi:application
 
-The Procfile starts gunicorn with no worker count, so production is probably
-on one worker. That caps requests per second; `--workers` is the first knob.
+gunicorn.conf.py sets one worker with 16 threads. For checkout load, set
+`WEB_CONCURRENCY` to the number of CPU cores; the note in that file explains
+what changes. For a local Postgres without SSL, set
+`DB_SSLMODE=disable`.
 
 ## 2. Seed data
 
@@ -49,10 +51,10 @@ which SQLite ignores, so a SQLite run proves nothing about overselling.
     # terminal 1: stand-in for Paystack (adds ~150 ms like the real thing)
     python loadtest/fake_paystack.py
 
-    # terminal 2: the API, in load-test mode, on Postgres, with several workers
+    # terminal 2: the API, in load-test mode, on Postgres
     DEBUG=True LOADTEST_MODE=1 PAYSTACK_API_BASE=http://localhost:9000 \
       DB_ENGINE=django.db.backends.postgresql DB_NAME=... DB_USER=... DB_PASSWORD=... DB_HOST=... DB_PORT=... \
-      gunicorn api.wsgi:application --workers 4
+      gunicorn api.wsgi:application
 
     # terminal 3
     python manage.py seed_loadtest --flash --capacity 200 --price 5000
