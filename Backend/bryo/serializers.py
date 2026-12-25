@@ -543,6 +543,10 @@ class EventSerializer(serializers.ModelSerializer):
     
     def to_representation(self, instance):
         data = super().to_representation(instance)
+        # Cleaned on the way out as well, so a description written by a bulk update that skips save()
+        # can never reach a page as live HTML.
+        from .html_clean import clean_html
+        data['description'] = clean_html(data.get('description'))
         data['hosted_by'] = event_host_name(instance)
         from .pricing import default_fee_rate
         # Same rule as fee_rate_for (the organiser's own deal, else the default), read from the loaded profile.
