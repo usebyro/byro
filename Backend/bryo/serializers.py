@@ -502,17 +502,22 @@ class EventSerializer(serializers.ModelSerializer):
         return profile.handle if profile else None
 
     def get_owner_name(self, obj):
-        """The organiser's public display name, for "follow {name}" and similar."""
-        if not obj.owner:
-            return obj.hosted_by
-        profile = getattr(obj.owner, 'profile', None)
-        return (profile.display_name if profile else '') or obj.hosted_by
+        """The organiser's public display name, for "follow {name}" and similar. Never an email address."""
+        return event_host_name(obj)
+
+    def _once(self, name, key, work):
+        """Work something out once per response instead of once per event in the list."""
+        known = self.context.setdefault(f'_{name}', {})
+        if key not in known:
+            known[key] = work()
+        return known[key]
 
     def get_owner_events_count(self, obj):
         """Number of active events this owner has hosted, for the public 'Organised by' card."""
         if not obj.owner:
             return 0
-        return Event.objects.filter(owner=obj.owner, is_active=True, is_draft=False).count()
+        return self._once('owner_events', obj.owner_id, lambda: Event.objects.filter(
+            owner=obj.owner, is_active=True, is_draft=False).count())
 
     def get_role(self, obj):
         """
@@ -539,11 +544,14 @@ class EventSerializer(serializers.ModelSerializer):
     def to_representation(self, instance):
         data = super().to_representation(instance)
         data['hosted_by'] = event_host_name(instance)
-        from .pricing import fee_rate_for
-        data['fee_rate'] = str(fee_rate_for(instance.owner if instance.owner_id else None))
+        from .pricing import default_fee_rate
+        # Same rule as fee_rate_for (the organiser's own deal, else the default), read from the loaded profile.
+        profile = getattr(instance.owner, 'profile', None) if instance.owner_id else None
+        own_rate = profile.fee_rate_override if profile else None
+        data['fee_rate'] = str(own_rate if own_rate is not None else self._once('default_fee', None, default_fee_rate))
         # Which processor takes new paid orders, so the cart can estimate the right processing fee.
         from .views import _current_provider
-        data['payment_provider'] = instance.payment_provider or _current_provider()
+        data['payment_provider'] = instance.payment_provider or self._once('provider', None, _current_provider)
         until = getattr(instance, 'featured_until', None)
         data['is_featured'] = bool(until and until > timezone.now())
 

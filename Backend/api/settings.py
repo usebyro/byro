@@ -12,6 +12,7 @@ https://docs.djangoproject.com/en/5.1/ref/settings/
 
 from pathlib import Path
 import os
+import sys
 from decouple import AutoConfig
 
 
@@ -229,8 +230,37 @@ DATABASES = {
         'PASSWORD': '' if _is_sqlite else os.getenv('DB_PASSWORD'),
         'HOST': '' if _is_sqlite else os.getenv('DB_HOST'),
         'PORT': '' if _is_sqlite else os.getenv('DB_PORT'),
-        **({} if _is_sqlite else {'OPTIONS': {'sslmode': 'require'}}),
+        **({} if _is_sqlite else {'OPTIONS': {'sslmode': os.getenv('DB_SSLMODE', 'require')}}),
+        # Keep each server thread's connection open between requests instead of reconnecting every time.
+        # At most (workers x threads) connections stay open; see gunicorn.conf.py. 0 turns it off.
+        'CONN_MAX_AGE': int(os.getenv('DB_CONN_MAX_AGE', '60')),
+        'CONN_HEALTH_CHECKS': True,
     }
+}
+
+# With several gunicorn workers, what they must agree on goes through the database (table made by a migration).
+_several_workers = int(os.getenv('WEB_CONCURRENCY', '1')) > 1 and 'test' not in sys.argv
+CACHES = {
+    # Rate limits and "this buyer passed the bot check". Django's default of 300 entries would start
+    # dropping them during a ticket rush.
+    'default': {
+        'BACKEND': (
+            'django.core.cache.backends.db.DatabaseCache' if _several_workers
+            else 'django.core.cache.backends.locmem.LocMemCache'
+        ),
+        'LOCATION': 'byro_cache',
+        'OPTIONS': {'MAX_ENTRIES': 50000},
+    },
+    # Ready-made answers for signed-out visitors (see public_cache.py). Each worker keeps its own copy in memory. Kept apart so they can't push out the above.
+    # Off in tests, which change data and read it straight back; test_public_load.py turns it on.
+    'public': {
+        'BACKEND': (
+            'django.core.cache.backends.dummy.DummyCache' if 'test' in sys.argv
+            else 'django.core.cache.backends.locmem.LocMemCache'
+        ),
+        'LOCATION': 'public',
+        'OPTIONS': {'MAX_ENTRIES': 200},
+    },
 }
 
 # Password validation

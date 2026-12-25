@@ -1,4 +1,6 @@
+from datetime import datetime, time, timedelta
 from decimal import Decimal, ROUND_HALF_UP
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from django.db import models, transaction, IntegrityError
 from django.contrib.auth.models import AbstractUser, UserManager
@@ -544,10 +546,27 @@ class Event(models.Model):
         """
         if self.capacity:
             return self.capacity
-        caps = list(self.tiers.values_list('capacity', flat=True))
+        caps = [t.capacity for t in self.tiers.all()]  # .all() so a prefetched list is reused
         if caps and all(c is not None for c in caps):
             return sum(caps)
         return None
+
+    def ends_at(self):
+        """
+        When the event is over, in its own timezone. Same rule as the event page (frontend/src/lib/eventStatus.ts):
+        no end time means the end of the start day, and an end time before the start time means the next morning.
+        """
+        try:
+            zone = ZoneInfo(self.timezone or 'Africa/Lagos')
+        except (ZoneInfoNotFoundError, ValueError, OSError):  # an old text label such as "GMT+0:00 Lagos"
+            zone = ZoneInfo('Africa/Lagos')
+        end = datetime.combine(self.day, self.time_to or time(23, 59, 59), tzinfo=zone)
+        if self.time_from and self.time_to and self.time_to < self.time_from:
+            end += timedelta(days=1)
+        return end
+
+    def has_ended(self):
+        return bool(self.day) and timezone.now() > self.ends_at()
 
     def is_sold_out(self):
         """True once no more tickets can be bought: the event is full, or every tier is."""

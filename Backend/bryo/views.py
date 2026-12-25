@@ -38,6 +38,8 @@ from .activity import log_activity
 from .changes import EVENT_FIELDS, TIER_FIELDS, describe, snapshot
 from .event_changes import changes_between, notify_in_background as notify_event_changed, watched
 from .notifications import notify, notify_admins, ticket_sale
+from .background import after_reply
+from .public_cache import shared_answer
 from .community import (
     community_stats, event_host_name, follow_organizer, notify_followers_in_background, record_stamp,
     stamps_for_user, passport_for_user, unfollow_from_token,
@@ -67,6 +69,7 @@ from django.utils.dateparse import parse_date, parse_time
 import requests
 import hmac
 import hashlib
+import threading
 import logging
 from decimal import Decimal
 from datetime import timedelta
@@ -83,6 +86,18 @@ User = get_user_model()
 
 
 logger = logging.getLogger(__name__)
+
+
+# The most events one request to the public list can return.
+EVENT_LIST_MAX = 200
+
+
+def _whole_number(value, default):
+    """`value` as a whole number of 0 or more, or `default` when it isn't one."""
+    try:
+        return max(int(value), 0)
+    except (TypeError, ValueError):
+        return default
 
 
 class InsufficientCapacityError(Exception):
@@ -129,7 +144,8 @@ def _pending_reservation_count(payments_qs):
     """
     cutoff = timezone.now() - timedelta(minutes=RESERVATION_MINUTES)
     pending = payments_qs.filter(status='pending', created_at__gte=cutoff)
-    return sum(p.metadata.get('seats', p.metadata.get('quantity', 1)) for p in pending)
+    # Runs while the event is locked, so read only what is needed.
+    return sum(m.get('seats', m.get('quantity', 1)) for m in pending.values_list('metadata', flat=True))
 
 
 def _promo_available(promo):
@@ -138,7 +154,7 @@ def _promo_available(promo):
     against its limit, so buyers checking out together can't all take the last uses. Call inside the same
     transaction that creates the order, so the check and the reservation happen one buyer at a time.
     """
-    locked = PromoCode.objects.select_for_update().get(pk=promo.pk)
+    locked = PromoCode.objects.select_for_update(no_key=True).get(pk=promo.pk)
     if not locked.is_valid():
         return False
     if locked.max_redemptions is not None:
@@ -165,6 +181,23 @@ def _not_enough_left(left):
     return f"Only {left} tickets left. Choose {left} or fewer."
 
 
+def _check_room(event, tier, quantity):
+    """Raise InsufficientCapacityError unless `quantity` more fit in both the event and the tier (if any)."""
+    seats = _seats_for(tier, quantity)
+
+    if event.capacity:
+        sold = event.tickets.filter(payment_status__in=['paid', 'free']).count()
+        reserved = _pending_reservation_count(event.payments.all())
+        if sold + reserved + seats > event.capacity:
+            raise InsufficientCapacityError(_not_enough_left(event.capacity - sold - reserved))
+
+    if tier is not None and tier.capacity is not None:
+        sold = tier.tickets.filter(payment_status__in=['paid', 'free']).count()
+        reserved = _pending_reservation_count(tier.payments.all())
+        if sold + reserved + seats > tier.capacity:
+            raise InsufficientCapacityError(_not_enough_left(tier.capacity - sold - reserved))
+
+
 def lock_and_check_capacity(event, tier_id, quantity):
     """
     Must be called inside transaction.atomic(). Locks the event row and then the
@@ -176,29 +209,22 @@ def lock_and_check_capacity(event, tier_id, quantity):
     Returns the resolved TicketTier, or None if the event has no tiers.
     Raises InsufficientCapacityError if there isn't enough room.
     """
-    locked_event = Event.objects.select_for_update().get(pk=event.pk)
+    # First without waiting for the lock: once an event is full, everyone else hears so straight away instead of
+    # queueing behind each other. This can only turn people away; the locked check below decides who gets a seat.
+    _check_room(event, TicketTier.objects.filter(pk=tier_id, event=event).first() if tier_id else None, quantity)
+
+    # no_key: buyers still go one at a time, but the lock doesn't block the foreign-key check every new ticket and
+    # payment makes on its event when it commits. A plain FOR UPDATE does, and deadlocks in a rush.
+    locked_event = Event.objects.select_for_update(no_key=True).get(pk=event.pk)
 
     tier = None
     if tier_id:
         try:
-            tier = TicketTier.objects.select_for_update().get(pk=tier_id, event=event)
+            tier = TicketTier.objects.select_for_update(no_key=True).get(pk=tier_id, event=event)
         except TicketTier.DoesNotExist:
             raise InsufficientCapacityError("That ticket type isn't available anymore. Refresh the page and pick another.")
 
-    seats = _seats_for(tier, quantity)
-
-    if locked_event.capacity:
-        sold = locked_event.tickets.filter(payment_status__in=['paid', 'free']).count()
-        reserved = _pending_reservation_count(locked_event.payments.all())
-        if sold + reserved + seats > locked_event.capacity:
-            raise InsufficientCapacityError(_not_enough_left(locked_event.capacity - sold - reserved))
-
-    if tier is not None and tier.capacity is not None:
-        sold = tier.tickets.filter(payment_status__in=['paid', 'free']).count()
-        reserved = _pending_reservation_count(tier.payments.all())
-        if sold + reserved + seats > tier.capacity:
-            raise InsufficientCapacityError(_not_enough_left(tier.capacity - sold - reserved))
-
+    _check_room(locked_event, tier, quantity)
     return tier
 
 
@@ -530,6 +556,9 @@ def _create_tickets(event, tier, attendees, *, payment_status, payment=None, use
     return tickets
 
 
+_milestone_lock = threading.Lock()
+
+
 def _email_tickets(tickets, event):
     """Send each ticket to its own attendee (own QR)."""
     for t in tickets:
@@ -541,7 +570,8 @@ def _email_tickets(tickets, event):
             logger.error(f"Failed to send ticket confirmation email: {email_err}")
 
     if tickets:
-        _check_and_notify_milestones(event)
+        with _milestone_lock:  # one at a time, so two sales can't both announce the same milestone
+            _check_and_notify_milestones(event)
 
 
 MILESTONE_BASE = (1, 10, 25, 50)
@@ -835,7 +865,7 @@ def _complete_bachs_payment(payment, checkout, ticket_user, request=None):
 
     def _post_commit():
         if new_tickets:
-            _email_tickets(new_tickets, payment.event)
+            after_reply(_email_tickets, new_tickets, payment.event)
             log_activity(
                 'ticket.purchased', request=request, email=payment.customer_email,
                 target_type='event', target_id=payment.event_id, target_label=payment.event.name,
@@ -909,6 +939,8 @@ class PaystackPaymentViewSet(viewsets.ViewSet):
             return Response({'error': 'This event has been cancelled and is no longer selling tickets.'}, status=status.HTTP_400_BAD_REQUEST)
         if event.sales_closed:
             return Response({'error': 'Ticket sales for this event are closed.'}, status=status.HTTP_400_BAD_REQUEST)
+        if event.has_ended():
+            return Response({'error': 'This event has ended.'}, status=status.HTTP_400_BAD_REQUEST)
 
         # The organiser decides how many tickets one order may contain. Each tier
         # sets its own limit (empty = no limit); an event without tiers uses the
@@ -990,7 +1022,7 @@ class PaystackPaymentViewSet(viewsets.ViewSet):
             _sync_guest_consent(linked_user, tickets)
 
             # Send each free ticket to its own attendee
-            _email_tickets(tickets, event)
+            after_reply(_email_tickets, tickets, event)
 
             log_activity(
                 'ticket.claimed', request=request,
@@ -1419,7 +1451,7 @@ class PaystackPaymentViewSet(viewsets.ViewSet):
                     # Send emails and PostHog events for newly created tickets only
                     def _post_commit():
                         if new_tickets:
-                            _email_tickets(new_tickets, payment.event)
+                            after_reply(_email_tickets, new_tickets, payment.event)
                             log_activity(
                                 'ticket.purchased', request=request, email=payment.customer_email,
                                 target_type='event', target_id=payment.event_id,
@@ -1552,7 +1584,7 @@ class PaystackPaymentViewSet(viewsets.ViewSet):
                 # Send emails and PostHog events for newly created tickets only
                 def _post_commit():
                     if new_tickets:
-                        _email_tickets(new_tickets, payment.event)
+                        after_reply(_email_tickets, new_tickets, payment.event)
                         log_activity(
                             'ticket.purchased', email=payment.customer_email,
                             target_type='event', target_id=payment.event_id,
@@ -2492,7 +2524,7 @@ class EventViewSet(viewsets.ModelViewSet):
           host       - an organiser's handle: only their events (the community page)
           sort       - "trending" | "newest" (default) | "date" | "price_low" | "price_high"
         """
-        queryset = Event.objects.select_related('owner').prefetch_related('cohosts__user', 'tiers')
+        queryset = Event.objects.select_related('owner', 'owner__profile').prefetch_related('cohosts__user', 'tiers')
 
         # Category filtering (supports multiple comma-separated values)
         category = self.request.query_params.get('category', None)
@@ -2639,27 +2671,16 @@ class EventViewSet(viewsets.ModelViewSet):
         Returns all category choices with their active event counts
         """
         try:
-            categories = []
-            for choice_value, choice_label in Event.CATEGORY_CHOICES:
-                count = Event.objects.filter(
-                    category=choice_value, 
-                    is_active=True,
-                    visibility='public',
-                    is_draft=False
-                ).count()
-                
-                categories.append({
-                    'value': choice_value,
-                    'label': choice_label,
-                    'count': count
-                })
-            
-            total_events = Event.objects.filter(
-                is_active=True, 
-                visibility='public',
-                is_draft=False
-            ).count()
-            
+            counts = shared_answer(request, 'event-categories', lambda: dict(
+                Event.objects.filter(is_active=True, visibility='public', is_draft=False)
+                .order_by().values_list('category').annotate(n=Count('id'))
+            ))
+            categories = [
+                {'value': value, 'label': label, 'count': counts.get(value, 0)}
+                for value, label in Event.CATEGORY_CHOICES
+            ]
+            total_events = sum(counts.values())
+
             return Response({
                 'categories': categories,
                 'total_events': total_events
@@ -2718,16 +2739,33 @@ class EventViewSet(viewsets.ModelViewSet):
     @method_decorator(never_cache)
     def list(self, request, *args, **kwargs):
         """
-        List all events (public access)
-        Supports filtering by category and search
+        List events (public access), with the filters and sorting described in get_queryset.
+
+        One request returns at most EVENT_LIST_MAX events; ?limit= and ?offset= page through the rest.
+        The answer is still a plain array.
         """
-        return super().list(request, *args, **kwargs)
-    
+        params = request.query_params
+        limit = min(_whole_number(params.get('limit'), EVENT_LIST_MAX) or EVENT_LIST_MAX, EVENT_LIST_MAX)
+        offset = _whole_number(params.get('offset'), 0)
+
+        def build():
+            events = self.filter_queryset(self.get_queryset())[offset:offset + limit]
+            return [dict(e) for e in self.get_serializer(events, many=True).data]
+
+        # Anyone can type anything into these, so storing the answers would only fill memory.
+        if any(params.get(p) for p in ('search', 'area', 'host', 'date', 'min_price', 'max_price')):
+            return Response(build())
+        wanted = [params.get(p, '')[:100] for p in ('sort', 'category', 'when', 'featured')]
+        return Response(shared_answer(request, f'events:{json.dumps(wanted)}:{limit}:{offset}', build))
+
     @method_decorator(never_cache)
     def retrieve(self, request, *args, **kwargs):
         """Get single event with role information"""
         try:
-            return super().retrieve(request, *args, **kwargs)
+            return Response(shared_answer(
+                request, f"event:{kwargs.get(self.lookup_field)}",
+                lambda: dict(super(EventViewSet, self).retrieve(request, *args, **kwargs).data),
+            ))
         except Http404:
             # A suspended event is hidden from the public, but visitors should
             # be told that, not shown a 404. Only what the public page already
@@ -2898,12 +2936,13 @@ class EventViewSet(viewsets.ModelViewSet):
         GET  /api/events/{slug}/tiers/  — list tiers (public)
         POST /api/events/{slug}/tiers/  — create a tier (owner/co-host only)
         """
-        event = self.get_object()
-
         if request.method == 'GET':
-            queryset = event.tiers.all()
-            serializer = TicketTierSerializer(queryset, many=True, context={'request': request})
-            return Response(serializer.data)
+            return Response(shared_answer(request, f'event-tiers:{slug}', lambda: [
+                dict(t) for t in TicketTierSerializer(
+                    self.get_object().tiers.all(), many=True, context={'request': request}).data
+            ]))
+
+        event = self.get_object()
 
         if not request.user.is_authenticated or not event.can_manage(request.user):
             return Response(
@@ -3072,6 +3111,8 @@ class EventViewSet(viewsets.ModelViewSet):
                     {"error": "Registration for this event is closed."},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
+            if event.has_ended():
+                return Response({"error": "This event has ended."}, status=status.HTTP_400_BAD_REQUEST)
             tier_id = request.data.get('tier_id')
 
             name = request.data.get('name', '').strip()

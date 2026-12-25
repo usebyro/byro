@@ -59,4 +59,5 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__ == '__main__':
     print(f'fake Paystack on :{PORT} (delay {DELAY * 1000:.0f} ms)')
+    ThreadingHTTPServer.request_queue_size = 1024  # the default of 5 would be the bottleneck, not the API
     ThreadingHTTPServer(('0.0.0.0', PORT), Handler).serve_forever()

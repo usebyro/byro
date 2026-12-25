@@ -221,5 +221,5 @@ def generate_ticket_png(*, event_name, date_str, time_str, location, attendee_na
     _text(d, ox + right_cx - _width(d, cap, 12) / 2, oy + qy + qr_box + 12, cap, 12, MUTED, bold=True)
 
     buf = io.BytesIO()
-    img.save(buf, format="PNG", optimize=True)
+    img.save(buf, format="PNG")
     return buf.getvalue()
