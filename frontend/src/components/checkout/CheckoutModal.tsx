@@ -27,6 +27,8 @@ interface Event {
   event_image_url?: string;
   is_active: boolean;
   show_remaining_count?: boolean;
+  /** The organiser asks for a phone number. Buyers can still leave it empty. */
+  collect_phone?: boolean;
   pass_fee_to_attendee?: boolean;
   max_tickets_per_person?: number;
   /** The organiser's service fee rate, e.g. "0.0500". */
@@ -102,7 +104,7 @@ const fmt = (price: number) =>
     maximumFractionDigits: 0,
   }).format(price);
 
-const STEPS = ["Tickets", "Details", "Pay", "Done"];
+const STEPS = ["Tickets", "Details", "Pay"];
 
 const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || "";
 
@@ -511,7 +513,7 @@ export default function CheckoutModal({ event, onClose, tiers: tiersProp, initia
     } catch (err: unknown) {
       console.error("Payment error:", err);
       const message = err instanceof Error ? err.message : "Try again.";
-      toast.error("We couldn't start your payment", { description: message });
+      toast.error(total === 0 ? "We couldn't register you" : "We couldn't start your payment", { description: message });
       resetTs();
     } finally {
       setIsProcessing(false);
@@ -540,6 +542,8 @@ export default function CheckoutModal({ event, onClose, tiers: tiersProp, initia
     holders.push({ name: (guests[i]?.name || "").trim() || em, email: em, you: false });
   }
   const isFreeOrder = total === 0;
+  // Before a ticket is chosen the total is 0 too, so go by whether every ticket is free.
+  const nothingToPay = totalQty > 0 ? isFreeOrder : tiers.every((t) => Number(t.price) === 0);
 
   const organizerName = (event as { owner_name?: string }).owner_name || "";
   const termsCheckbox = (
@@ -699,11 +703,11 @@ export default function CheckoutModal({ event, onClose, tiers: tiersProp, initia
           <div className="flex flex-1 flex-col gap-5 p-5 md:p-10">
             <div className="flex items-center justify-between gap-3">
               <ol aria-label="Checkout steps" className="flex items-center gap-2 text-[13px] font-bold">
-                {STEPS.slice(0, 3).map((name, i) => {
+                {STEPS.map((name, i) => {
                   const n = i + 1;
                   const done = step > n;
                   const active = step === n;
-                  const label = name;
+                  const label = n === 3 && nothingToPay ? "Review" : name;
                   return (
                     <li
                       key={name}
@@ -874,7 +878,7 @@ export default function CheckoutModal({ event, onClose, tiers: tiersProp, initia
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className={`grid grid-cols-1 gap-4 ${event.collect_phone ? "sm:grid-cols-2" : ""}`}>
                     <div>
                       <label className="text-sm font-bold text-ink block mb-1.5">
                         Email address
@@ -901,32 +905,36 @@ export default function CheckoutModal({ event, onClose, tiers: tiersProp, initia
                         />
                       </div>
                     </div>
-                    <div>
-                      <label className="text-sm font-bold text-ink block mb-1.5">
-                        Phone number
-                      </label>
-                      <div className="relative">
-                        <svg
-                          className="absolute left-3 top-1/2 -translate-y-1/2 text-faint"
-                          width="14"
-                          height="14"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2"
-                        >
-                          <rect x="5" y="2" width="14" height="20" rx="2" ry="2" />
-                          <line x1="12" y1="18" x2="12.01" y2="18" />
-                        </svg>
-                        <input
-                          type="tel"
-                          value={phone}
-                          onChange={(e) => setPhone(e.target.value)}
-                          placeholder="+234 801 234 5678"
-                          className="w-full border border-[#D5DBE5] text-ink rounded-[14px] pl-9 pr-4 py-3.5 text-base focus:outline-none focus-visible:ring-2 focus-visible:ring-brand placeholder:text-faint"
-                        />
+                    {event.collect_phone && (
+                      <div>
+                        <label htmlFor="checkout-phone" className="text-sm font-bold text-ink block mb-1.5">
+                          Phone number <span className="font-medium text-muted">(optional)</span>
+                        </label>
+                        <div className="relative">
+                          <svg
+                            className="absolute left-3 top-1/2 -translate-y-1/2 text-faint"
+                            width="14"
+                            height="14"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                          >
+                            <rect x="5" y="2" width="14" height="20" rx="2" ry="2" />
+                            <line x1="12" y1="18" x2="12.01" y2="18" />
+                          </svg>
+                          <input
+                            id="checkout-phone"
+                            type="tel"
+                            autoComplete="tel"
+                            value={phone}
+                            onChange={(e) => setPhone(e.target.value)}
+                            placeholder="+234 801 234 5678"
+                            className="w-full border border-[#D5DBE5] text-ink rounded-[14px] pl-9 pr-4 py-3.5 text-base focus:outline-none focus-visible:ring-2 focus-visible:ring-brand placeholder:text-faint"
+                          />
+                        </div>
                       </div>
-                    </div>
+                    )}
                   </div>
 
                 </div>
@@ -964,7 +972,7 @@ export default function CheckoutModal({ event, onClose, tiers: tiersProp, initia
                     <div className="mt-4 space-y-4 border-t border-hairline pt-4">
                       {isRedirect && (
                         <p className="text-xs text-muted">
-                          You&apos;re paying, but the ticket will be sent to this email.
+                          {isFreeOrder ? "The ticket will be sent to this email." : "You're paying, but the ticket will be sent to this email."}
                         </p>
                       )}
                       {Array.from({ length: recipientCount }, (_, i) => (
@@ -1063,7 +1071,7 @@ export default function CheckoutModal({ event, onClose, tiers: tiersProp, initia
               <div className="flex flex-col gap-4">
                 {backLink("Back to details", 2)}
                 <h1 className="font-display text-[32px] md:text-4xl font-bold tracking-[-0.025em] text-ink">
-                  Review and pay
+                  {isFreeOrder ? "Review and register" : "Review and pay"}
                 </h1>
 
                 <section className="rounded-[22px] border border-line bg-white p-5">
@@ -1189,31 +1197,33 @@ export default function CheckoutModal({ event, onClose, tiers: tiersProp, initia
                           </div>
                         );
                       })}
-                      <div className="flex justify-between text-sm">
-                        <span className="flex items-center gap-1 text-muted">
-                          Service fee
-                          <span className="relative group cursor-default">
-                            <svg
-                              width="12"
-                              height="12"
-                              viewBox="0 0 24 24"
-                              fill="none"
-                              stroke="currentColor"
-                              strokeWidth="2"
-                              className="text-faint"
-                            >
-                              <circle cx="12" cy="12" r="10" />
-                              <line x1="12" y1="16" x2="12" y2="12" />
-                              <line x1="12" y1="8" x2="12.01" y2="8" />
-                            </svg>
-                            <span className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 hidden group-hover:block w-52 whitespace-normal text-center bg-gray-800 text-white text-[10px] leading-tight px-2.5 py-1.5 rounded-lg pointer-events-none shadow-lg z-10">
-                              Covers secure payments and keeps Byro running. Not refundable.
-                              <span className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-gray-800" />
+                      {!isFreeOrder && (
+                        <div className="flex justify-between text-sm">
+                          <span className="flex items-center gap-1 text-muted">
+                            Service fee
+                            <span className="relative group cursor-default">
+                              <svg
+                                width="12"
+                                height="12"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="2"
+                                className="text-faint"
+                              >
+                                <circle cx="12" cy="12" r="10" />
+                                <line x1="12" y1="16" x2="12" y2="12" />
+                                <line x1="12" y1="8" x2="12.01" y2="8" />
+                              </svg>
+                              <span className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 hidden group-hover:block w-52 whitespace-normal text-center bg-gray-800 text-white text-[10px] leading-tight px-2.5 py-1.5 rounded-lg pointer-events-none shadow-lg z-10">
+                                Covers secure payments and keeps Byro running. Not refundable.
+                                <span className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-gray-800" />
+                              </span>
                             </span>
                           </span>
-                        </span>
-                        <span className="text-ink">{fmt(serviceFee)}</span>
-                      </div>
+                          <span className="text-ink">{fmt(serviceFee)}</span>
+                        </div>
+                      )}
                       {step === 3 && !appliedPromo && !promoOpen && (
                         <button
                           type="button"

@@ -548,3 +548,29 @@ class BuyerPhoneTests(PaymentTestBase):
         res = self.client.get(f'/api/events/{self.event.slug}/attendees/')
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.data['attendees'][0]['phone'], '08012345678')
+
+    def _register(self, **extra):
+        event = make_event(self.owner, ticket_price=Decimal('0.00'), capacity=100, **extra)
+        with patch('bryo.views.check_and_remember_verification', return_value=True):
+            res = self.client.post('/api/payments/initialize/', {
+                'event_slug': event.slug, 'customer_email': 'buyer@example.com', 'customer_name': 'Buyer One',
+                'customer_phone': '08012345678', 'quantity': 1,
+            }, format='json')
+        self.assertIn(res.status_code, (200, 201), res.data)
+        return Ticket.objects.get(event=event)
+
+    def test_phone_is_not_kept_unless_the_organiser_asks_for_it(self):
+        self.assertEqual(self._register().phone, '')
+
+    def test_phone_is_kept_when_the_organiser_asks_for_it(self):
+        self.assertEqual(self._register(collect_phone=True).phone, '08012345678')
+
+    def test_organiser_turns_the_phone_box_on_and_off(self):
+        url = f'/api/events/{self.event.slug}/'
+        self.assertIs(self.client.get(url).data['collect_phone'], False)
+        self.client.force_authenticate(self.owner)
+        for value in (True, False):
+            res = self.client.patch(url, {'collect_phone': str(value).lower()}, format='multipart')
+            self.assertEqual(res.status_code, 200, res.data)
+            self.event.refresh_from_db()
+            self.assertIs(self.event.collect_phone, value)
