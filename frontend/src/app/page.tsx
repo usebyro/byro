@@ -2,11 +2,17 @@ import type { Metadata } from "next";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import type { EventLike } from "@/lib/eventFormat";
+import { pageMetadata } from "@/lib/seo";
 import { Hero, TrendingEvents, StampsSection, HostsSection, TrustRow, CommunitySection } from "@/components/landing";
 
-export const metadata: Metadata = {
-  alternates: { canonical: "/" },
-};
+// The hero says the same thing in its first sentence. The mock-ups further down carry data-nosnippet, so
+// search engines describe Byro with these words and not with a sample event.
+export const metadata: Metadata = pageMetadata({
+  title: "Byro: Go out. Keep the memory.",
+  description:
+    "Byro is where you find events near you, get your ticket in seconds and collect a stamp for every event you attend. Organisers sell tickets here too.",
+  path: "/",
+});
 
 type Event = EventLike & { id: number; is_active?: boolean };
 
