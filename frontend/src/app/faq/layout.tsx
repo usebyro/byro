@@ -1,16 +1,14 @@
 import type {Metadata} from 'next'
+import {pageMetadata} from '@/lib/seo'
 import {FAQS} from '@/lib/faqs'
 import {faqPageJsonLd, serializeJsonLd} from '@/lib/faqSchema'
 
-export const metadata: Metadata = {
-  title: {absolute: 'FAQ – Byro'},
-  description: 'Answers to common questions about hosting events, buying tickets, payouts and refunds on Byro.',
-  alternates: {canonical: '/faq'},
-  openGraph: {
-    title: 'FAQ | Byro',
-    description: 'Answers to common questions about hosting events, buying tickets, payouts and refunds on Byro.',
-  },
-}
+export const metadata: Metadata = pageMetadata({
+  title: 'FAQ – Byro',
+  description:
+    'How Byro works: selling tickets, fees, payouts, paying, refunds, ticket transfers and check-in.',
+  path: '/faq',
+})
 
 export default function Layout({children}: {children: React.ReactNode}) {
   return (

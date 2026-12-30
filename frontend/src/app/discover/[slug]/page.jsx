@@ -52,6 +52,8 @@ export async function generateMetadata({ params }) {
     title: { absolute: pageTitle },
     description,
     alternates: { canonical: pageUrl },
+    // A private event is unlisted: anyone with the link can open it, but it stays out of search.
+    ...(event.visibility === "private" && { robots: { index: false, follow: true } }),
     openGraph: {
       type:     "website",
       siteName: "Byro",

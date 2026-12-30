@@ -57,6 +57,19 @@ function wallClockToInstant(day: string, time: string, zone: string): number | n
   return naive - zoneOffsetMs(first, zone);
 }
 
+/** A wall-clock date and time in the event's zone as ISO 8601 with its offset: "2026-11-28T15:00:00+01:00". */
+export function zonedIso(day: string, time: string, timezone?: string | null, addDays = 0): string | null {
+  const zone = validZone(timezone);
+  const first = wallClockToInstant(day, time, zone);
+  if (first === null) return null;
+  const instant = first + addDays * 24 * 60 * 60 * 1000;
+  const offset = zoneOffsetMs(instant, zone);
+  const minutes = Math.abs(Math.round(offset / 60000));
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const local = new Date(instant + offset).toISOString().slice(0, 19);
+  return `${local}${offset < 0 ? "-" : "+"}${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`;
+}
+
 /** When the event ends, as a Date, or null when its date can't be read. */
 export function eventEndsAt(event: EventTiming): Date | null {
   if (!event.day) return null;

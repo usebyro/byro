@@ -1,14 +1,12 @@
 import type {Metadata} from 'next'
+import {pageMetadata} from '@/lib/seo'
 
-export const metadata: Metadata = {
-  title: {absolute: 'Communities – Byro'},
-  alternates: {canonical: '/communities'},
-  description: 'Find the communities behind your favourite events on Byro. Follow the groups shaping your city and never miss what they\'re planning next.',
-  openGraph: {
-    title: 'Communities | Byro',
-    description: 'Find the communities behind your favourite events on Byro. Follow the groups shaping your city and never miss what they\'re planning next.',
-  },
-}
+export const metadata: Metadata = pageMetadata({
+  title: 'Communities – Byro',
+  description:
+    'Find the organisers and communities behind events on Byro. See what they are planning next and follow the ones you like.',
+  path: '/communities',
+})
 
 export default function CommunitiesLayout({children}: {children: React.ReactNode}) {
   return <>{children}</>

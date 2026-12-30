@@ -17,6 +17,16 @@ export function middleware(request: NextRequest) {
   const isAdminSubdomain = hostname.startsWith("admin.");
   const isAdminPath = pathname === "/admin" || pathname.startsWith("/admin/");
 
+  // One public address: the bare domain goes to www, so search engines don't see two copies of the site.
+  // Only page views move. API calls, Sentry reports and assets keep working from a page already open.
+  if (
+    hostname === "usebyro.com" &&
+    (request.method === "GET" || request.method === "HEAD") &&
+    !/^\/(api|_next|monitoring)(\/|$)/.test(pathname)
+  ) {
+    return NextResponse.redirect(`https://www.usebyro.com${pathname}${request.nextUrl.search}`, 308);
+  }
+
   // Not the admin area at all → nothing to do.
   if (!isAdminSubdomain && !isAdminPath) return NextResponse.next();
 

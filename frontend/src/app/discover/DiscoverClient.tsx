@@ -7,7 +7,7 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { StackTile } from "@/components/brand/EventTile";
 import API from "@/services/api";
-import { dayGroupLabel, lowestPrice, type EventLike } from "@/lib/eventFormat";
+import { categoryTone, dayGroupLabel, lowestPrice, type EventLike } from "@/lib/eventFormat";
 
 type Event = EventLike & { id: number; is_active: boolean };
 
@@ -69,10 +69,18 @@ function toEventList(data: unknown): Event[] {
 }
 
 /**
- * `initialEvents` is the server's first page (trending, for `search`), so the list is in the HTML.
+ * `initialEvents` is the server's first page (trending, for `search` and `initialCategory`), so the list is in the HTML.
  * Changing a filter fetches again from the browser.
  */
-export default function DiscoverClient({ search, initialEvents }: { search: string; initialEvents: unknown }) {
+export default function DiscoverClient({
+  search,
+  initialCategory = "",
+  initialEvents,
+}: {
+  search: string;
+  initialCategory?: string;
+  initialEvents: unknown;
+}) {
   const router = useRouter();
   const [query, setQuery] = useState(search);
   const [events, setEvents] = useState<Event[]>(() => toEventList(initialEvents));
@@ -81,7 +89,7 @@ export default function DiscoverClient({ search, initialEvents }: { search: stri
   const serverView = useRef(initialEvents === null ? null : search);
   const [categories, setCategories] = useState<Option[]>([]);
   const [locations, setLocations] = useState<Option[]>([]);
-  const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
+  const [selectedCategories, setSelectedCategories] = useState<string[]>(initialCategory ? [initialCategory] : []);
   const [when, setWhen] = useState("");
   const [selectedAreas, setSelectedAreas] = useState<string[]>([]);
   const [price, setPrice] = useState("any");
@@ -107,7 +115,7 @@ export default function DiscoverClient({ search, initialEvents }: { search: stri
   }, []);
 
   useEffect(() => {
-    const isDefault = selectedCategories.length === 0 && !when && selectedAreas.length === 0 && price === "any" && sortBy === "trending";
+    const isDefault = selectedCategories.join() === initialCategory && !when && selectedAreas.length === 0 && price === "any" && sortBy === "trending";
     if (isDefault && serverView.current === search) return;
     serverView.current = null;
     const fetchEvents = async () => {
@@ -131,7 +139,7 @@ export default function DiscoverClient({ search, initialEvents }: { search: stri
       }
     };
     fetchEvents();
-  }, [search, selectedCategories, when, selectedAreas, price, sortBy]);
+  }, [search, initialCategory, selectedCategories, when, selectedAreas, price, sortBy]);
 
   // Escape closes the phone sheet; the page behind stays put while it is open.
   useEffect(() => {
@@ -177,7 +185,8 @@ export default function DiscoverClient({ search, initialEvents }: { search: stri
   const submitSearch = (e: React.FormEvent) => {
     e.preventDefault();
     const q = query.trim();
-    router.push(q ? `/discover?search=${encodeURIComponent(q)}` : "/discover");
+    const params = new URLSearchParams({ ...(initialCategory && { category: initialCategory }), ...(q && { search: q }) }).toString();
+    router.push(params ? `/discover?${params}` : "/discover");
     reset();
   };
 
@@ -319,7 +328,9 @@ export default function DiscoverClient({ search, initialEvents }: { search: stri
       <Navbar />
       <main className="bg-white font-body text-ink">
         <div className="mx-auto max-w-[1440px] px-4 pb-16 pt-6 md:px-12 md:pt-9 xl:px-24">
-          <h1 className="font-display text-[44px] font-bold leading-none tracking-[-0.035em] md:text-[56px]">Discover</h1>
+          <h1 className="font-display text-[44px] font-bold leading-none tracking-[-0.035em] md:text-[56px]">
+            {initialCategory && selectedCategories.join() === initialCategory ? `${categoryTone(initialCategory).label} events` : "Discover"}
+          </h1>
 
           {/* Search: what · where · when */}
           <form

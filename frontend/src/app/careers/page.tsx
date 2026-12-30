@@ -1,3 +1,4 @@
+import { pageMetadata } from "@/lib/seo";
 import type { Metadata } from "next";
 import Link from "next/link";
 import Navbar from "@/components/Navbar";
@@ -18,12 +19,11 @@ import {
   FiArrowRight,
 } from "react-icons/fi";
 
-export const metadata: Metadata = {
-  title: "Careers",
-  description:
-    "Help us build the platform that turns events into communities. See open roles at Byro.",
-  alternates: { canonical: "/careers" },
-};
+export const metadata: Metadata = pageMetadata({
+  title: "Careers | Byro",
+  description: "Help us build the platform that turns events into communities. See open roles at Byro.",
+  path: "/careers",
+});
 
 const APPLY_FORM_URL = "https://tally.so/r/rjX8Q5";
 

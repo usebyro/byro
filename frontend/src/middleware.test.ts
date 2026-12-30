@@ -19,8 +19,23 @@ describe("admin subdomain routing", () => {
   });
 
   it("leaves the public site alone", () => {
-    const res = call("usebyro.com", "/discover");
+    const res = call("www.usebyro.com", "/discover");
     expect(res.headers.get("x-middleware-rewrite")).toBeNull();
     expect(res.headers.get("location")).toBeNull();
+  });
+});
+
+describe("bare domain", () => {
+  it("sends pages to www for good, keeping the path and query", () => {
+    const res = call("usebyro.com", "/discover/abc?utm_source=x");
+    expect(res.status).toBe(308);
+    expect(res.headers.get("location")).toBe("https://www.usebyro.com/discover/abc?utm_source=x");
+  });
+
+  it("leaves API calls, form posts and other hosts where they are", () => {
+    expect(call("usebyro.com", "/api/send-email").headers.get("location")).toBeNull();
+    const post = new NextRequest("https://usebyro.com/discover", { method: "POST", headers: { host: "usebyro.com" } });
+    expect(middleware(post).headers.get("location")).toBeNull();
+    expect(call("localhost:3000", "/discover").headers.get("location")).toBeNull();
   });
 });

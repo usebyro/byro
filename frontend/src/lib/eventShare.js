@@ -8,7 +8,7 @@ const API_BASE = (() => {
   return raw.endsWith("/api") ? raw + "/" : raw + "/api/";
 })();
 
-export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://usebyro.com").replace(/\/+$/, "");
+export { SITE_URL } from "./site";
 
 export async function fetchShareEvent(slug) {
   try {

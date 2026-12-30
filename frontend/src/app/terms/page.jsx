@@ -1,12 +1,14 @@
+import { pageMetadata } from "@/lib/seo";
 import Link from "next/link";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 
-export const metadata = {
-  title: "Terms of Service",
-  alternates: { canonical: "/terms" },
-  description: "Read Byro's Terms of Service.",
-};
+export const metadata = pageMetadata({
+  title: "Terms of Service | Byro",
+  description:
+    "The rules for using Byro: accounts, organiser responsibilities, ticket fees and payments.",
+  path: "/terms",
+});
 
 const H2 = "text-lg font-semibold text-gray-900 mb-2";
 const MAIL = "text-blue-600 hover:underline";
