@@ -64,7 +64,7 @@ function TicketConfirmationContent() {
     const ics = generateICS({
       eventName: ticketData.eventName || "Event",
       description: `Ticket for ${ticketData.attendeeName}`,
-      location: ticketData.eventLocation || "",
+      location: ticketData.eventLocation || ticketData.virtualLink || "",
       startDate: startDateTime,
       endDate: endDateTime,
       organizer: "Byro",
@@ -173,7 +173,12 @@ function TicketConfirmationContent() {
               </div>
               <div className={detail}>
                 <span className={detailLabel}>VENUE</span>
-                <span className="break-words font-bold">{ticketData.eventLocation || "To be announced"}</span>
+                <span className="break-words font-bold">{ticketData.eventLocation || (ticketData.virtualLink ? "Online" : "To be announced")}</span>
+                {ticketData.virtualLink && (
+                  <a href={ticketData.virtualLink} target="_blank" rel="noopener noreferrer" className="break-all font-bold text-brand hover:text-brand-dark">
+                    {ticketData.virtualLink}
+                  </a>
+                )}
               </div>
               <div className={`${detail} col-span-2`}>
                 <span className={detailLabel}>NAME</span>

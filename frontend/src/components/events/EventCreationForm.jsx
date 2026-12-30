@@ -484,7 +484,7 @@ export default function EventCreationForm({ editSlug = null, initialData = null,
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "GMT+01:00",
     };
     if (inPerson && venue) fields.location = venue;
-    fields.address_private = String(inPerson && addressPrivate);
+    fields.address_private = String(addressPrivate);
     if (online && virtualLink) fields.virtual_link = virtualLink;
     if (description) fields.description = description;
     fields.capacity = capacity.trim(); // empty clears the limit
@@ -962,19 +962,6 @@ export default function EventCreationForm({ editSlug = null, initialData = null,
                     />
                   </div>
                 )}
-
-                <label className="mt-3 flex cursor-pointer items-start gap-3 rounded-xl border border-gray-200 px-4 py-3">
-                  <input
-                    type="checkbox"
-                    checked={addressPrivate}
-                    onChange={(e) => setAddressPrivate(e.target.checked)}
-                    className="mt-0.5 h-4 w-4 shrink-0 accent-blue-600"
-                  />
-                  <span className="text-sm">
-                    <span className="block font-semibold text-gray-900">Share the address after guests get a ticket</span>
-                    <span className="block text-gray-500">Only ticket holders see the venue, on their ticket and in their email.</span>
-                  </span>
-                </label>
               </div>
               )}
 
@@ -995,9 +982,26 @@ export default function EventCreationForm({ editSlug = null, initialData = null,
                       className="w-full border border-gray-200 rounded-xl pl-9 pr-4 py-3 min-h-[46px] text-base md:text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                     />
                   </div>
-                  <p className="mt-1.5 text-xs text-gray-500">Guests get it in their reminder email the day before.</p>
+                  <p className="mt-1.5 text-xs text-gray-500">Guests get it on their ticket and by email. For paid events, only ticket holders see it.</p>
                 </div>
               )}
+
+              <label className="mt-3 flex cursor-pointer items-start gap-3 rounded-xl border border-gray-200 px-4 py-3">
+                <input
+                  type="checkbox"
+                  checked={addressPrivate}
+                  onChange={(e) => setAddressPrivate(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 shrink-0 accent-blue-600"
+                />
+                <span className="text-sm">
+                  <span className="block font-semibold text-gray-900">
+                    Share the {where === "online" ? "link" : where === "both" ? "address and link" : "address"} after guests get a ticket
+                  </span>
+                  <span className="block text-gray-500">
+                    Only ticket holders see {where === "online" ? "the link" : where === "both" ? "them" : "the venue"}, on their ticket and in their email.
+                  </span>
+                </span>
+              </label>
             </div>
           </Collapsible>
 

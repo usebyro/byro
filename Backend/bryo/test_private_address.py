@@ -2,8 +2,11 @@
 from unittest.mock import patch
 
 from .models import EventCoHost, Follow
+from .serializers import TicketSerializer
 from .test_checkin import ticket
 from .test_community import CommunityBase
+# Imported here, before PaymentTestBase.setUp swaps it for a mock.
+from .views import send_ticket_confirmation_email
 
 
 class PrivateAddressBase(CommunityBase):
@@ -108,3 +111,71 @@ class NoLeaksTests(PrivateAddressBase):
         # Holders are told where it is: the ticket and its calendar file carry it.
         t = ticket(self.event, email='holder@example.com')
         self.assertEqual(t.event.location, 'Cafe One, Yaba, Lagos')
+
+
+class OnlineEventTicketTests(PrivateAddressBase):
+    def test_the_ticket_and_its_email_carry_the_joining_link(self):
+        self.event.location = ''
+        self.event.address_private = False
+        self.event.save()
+        t = ticket(self.event, email='holder@example.com')
+        self.assertEqual(TicketSerializer(t).data['event_virtual_link'], 'https://meet.example.com/secret')
+        with patch('bryo.mailer.send_email') as send:
+            send_ticket_confirmation_email(t, 'Ada', 'holder@example.com', self.event)
+        mail = send.call_args.kwargs
+        self.assertIn('https://meet.example.com/secret', mail['html'])
+        invite = next(a for a in mail['attachments'] if a['filename'] == 'event.ics')
+        self.assertIn(b'https://meet.example.com/secret', invite['content'])
+
+    def test_an_email_for_a_venue_and_online_event_has_both(self):
+        t = ticket(self.event, email='holder@example.com')
+        with patch('bryo.mailer.send_email') as send:
+            send_ticket_confirmation_email(t, 'Ada', 'holder@example.com', self.event)
+        self.assertIn('Cafe One', send.call_args.kwargs['html'])
+        self.assertIn('https://meet.example.com/secret', send.call_args.kwargs['html'])
+
+
+class OnlineLinkVisibilityTests(PrivateAddressBase):
+    LINK = 'https://meet.example.com/secret'
+
+    def setUp(self):
+        super().setUp()
+        self.event.location = ''
+        self.event.save()
+
+    def set_event(self, *, private, price):
+        self.event.tiers.all().delete()
+        self.event.address_private = private
+        self.event.ticket_price = price
+        self.event.save()
+
+    def assert_holders_only(self):
+        for user in (None, self.fan('stranger@example.com')):
+            body = self.get(user)
+            self.assertIsNone(body['virtual_link'])
+            self.assertTrue(body['link_hidden'])
+            self.assertFalse(body['address_hidden'])
+            self.assertNotIn('meet.example.com', str(body))
+        holder = self.fan('holder@example.com')
+        ticket(self.event, email='holder@example.com')
+        for user in (holder, self.owner):
+            body = self.get(user)
+            self.assertEqual(body['virtual_link'], self.LINK)
+            self.assertFalse(body['link_hidden'])
+
+    def test_a_free_event_shows_its_link_to_everyone_by_default(self):
+        self.set_event(private=False, price=0)
+        self.assertEqual(self.get(None)['virtual_link'], self.LINK)
+
+    def test_an_organiser_can_keep_a_free_events_link_for_people_who_sign_up(self):
+        self.set_event(private=True, price=0)
+        self.assert_holders_only()
+
+    def test_a_paid_events_link_is_always_for_ticket_holders(self):
+        self.set_event(private=False, price=5000)
+        self.assert_holders_only()
+
+    def test_a_paid_ticket_type_counts_as_paid(self):
+        self.set_event(private=False, price=0)
+        self.event.tiers.create(name='VIP', price=2000)
+        self.assert_holders_only()

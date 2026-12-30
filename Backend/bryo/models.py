@@ -590,8 +590,19 @@ class Event(models.Model):
     
     def can_see_address(self, user):
         """Whether `user` may see where this event is. Always true unless the organiser made it private."""
-        if not self.address_private:
-            return True
+        return not self.address_private or self.has_ticket_access(user)
+
+    def costs_money(self):
+        """Whether any ticket for this event has a price."""
+        return bool(self.ticket_price and self.ticket_price > 0) or any(t.price > 0 for t in self.tiers.all())
+
+    def can_see_link(self, user):
+        """Whether `user` may see the joining link. Paid events keep it for ticket holders even when the organiser
+        hasn't made it private, since the link is what people are paying for."""
+        return not (self.address_private or self.costs_money()) or self.has_ticket_access(user)
+
+    def has_ticket_access(self, user):
+        """Whether `user` holds a ticket, or is the organiser, an accepted co-host or staff."""
         if user is None or not getattr(user, 'is_authenticated', False):
             return False
         if user.is_staff or user.is_superuser or self.owner_id == user.pk or self.is_cohost(user):

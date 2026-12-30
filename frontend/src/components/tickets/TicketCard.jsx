@@ -141,10 +141,20 @@ export default function TicketCard({ ticket, justStamped = false }) {
                   <p className="text-[15px] font-extrabold text-[#14161C]">{formatTime(ticket.event_time)}</p>
                 </div>
               )}
-              {ticket.event_location && (
-                <div>
+              {(ticket.event_location || ticket.event_virtual_link) && (
+                <div className="min-w-0">
                   <p className={LABEL}>Venue</p>
-                  <p className="text-[15px] font-extrabold text-[#14161C]">{ticket.event_location}</p>
+                  <p className="text-[15px] font-extrabold text-[#14161C]">{ticket.event_location || "Online"}</p>
+                  {ticket.event_virtual_link && (
+                    <a
+                      href={ticket.event_virtual_link}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-1 block break-all text-[13px] font-bold text-[#3669F6] hover:text-[#2451D6]"
+                    >
+                      {ticket.event_virtual_link}
+                    </a>
+                  )}
                   {directions && (
                     <a
                       href={directions}
