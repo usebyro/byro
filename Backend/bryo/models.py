@@ -433,6 +433,9 @@ class Event(models.Model):
         default=False,
         help_text="If enabled, expose remaining ticket counts to attendees"
     )
+    # When on, ticket checkout shows a phone number box. Buyers can always leave it empty.
+    # db_default lets the previous release keep creating events while a deploy rolls out.
+    collect_phone = models.BooleanField(default=False, db_default=False)
     pass_fee_to_attendee = models.BooleanField(
         default=True,
         help_text="If enabled, Byro's service fee is added to the attendee's ticket price. If disabled, the fee is deducted from the organizer's payout instead."

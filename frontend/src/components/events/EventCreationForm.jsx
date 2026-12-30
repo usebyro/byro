@@ -252,6 +252,7 @@ export default function EventCreationForm({ editSlug = null, initialData = null,
 
   /* ticket tiers (UI only — we submit the first tier's price to the API) */
   const [questions, setQuestions] = useState([]);
+  const [collectPhone, setCollectPhone] = useState(false); // off unless the organiser adds it
   const [originalQuestions, setOriginalQuestions] = useState("[]"); // JSON snapshot of the saved list, to skip no-op saves
   const [tiers, setTiers] = useState(DEFAULT_TIERS);
   const [originalTiers, setOriginalTiers] = useState([]); // snapshot of saved tiers, for edit diffing
@@ -304,6 +305,7 @@ export default function EventCreationForm({ editSlug = null, initialData = null,
     setDescription(d.description || "");
     setTicketsTransferable(d.transferable || false);
     setShowRemainingCount(d.show_remaining_count || false);
+    setCollectPhone(Boolean(d.collect_phone));
     setPassFeeToAttendee(d.pass_fee_to_attendee !== undefined ? d.pass_fee_to_attendee : true);
     setCategory(d.category || "entertainment");
     setEventVisibility(d.visibility === "public");
@@ -474,6 +476,7 @@ export default function EventCreationForm({ editSlug = null, initialData = null,
       ticket_price: ticketPrice,
       transferable: ticketsTransferable.toString(),
       show_remaining_count: showRemainingCount.toString(),
+      collect_phone: collectPhone.toString(),
       pass_fee_to_attendee: passFeeToAttendee.toString(),
       visibility: eventVisibility ? "public" : "private",
       is_draft: isDraft.toString(),
@@ -1237,14 +1240,25 @@ export default function EventCreationForm({ editSlug = null, initialData = null,
           <Collapsible
             id="sec-questions"
             title="Questions for attendees"
-            summary={questions.length ? `${questions.length} question${questions.length === 1 ? "" : "s"}` : "None yet. Skip if you don't need any"}
+            summary={[collectPhone && "Phone number", questions.length && `${questions.length} question${questions.length === 1 ? "" : "s"}`].filter(Boolean).join(", ") || "None yet. Skip if you don't need any"}
             open={open.questions}
             onToggle={() => toggleStep("questions")}
             step={4}
-            done={questions.length > 0}
+            done={questions.length > 0 || collectPhone}
           >
             <p className="text-sm text-[#5B6272] mb-4">Name and email are always collected.</p>
             <div className="space-y-3">
+              {collectPhone && (
+                <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#E3E8F0] p-4">
+                  <span className="flex flex-col">
+                    <span className="text-sm font-bold text-[#14161C]">Phone number</span>
+                    <span className="text-xs text-[#5B6272]">Buyers can leave it empty.</span>
+                  </span>
+                  <button type="button" onClick={() => setCollectPhone(false)} aria-label="Remove phone number" className="min-h-[46px] px-3 text-sm font-semibold text-[#5B6272] hover:text-[#14161C]">
+                    Remove
+                  </button>
+                </div>
+              )}
               {questions.map((q, qi) => (
                 <div key={q.key} className="rounded-2xl border border-[#E3E8F0] p-4 space-y-3">
                   <div className="flex items-start gap-2">
@@ -1329,6 +1343,11 @@ export default function EventCreationForm({ editSlug = null, initialData = null,
               {questions.length < 20 && (
                 <button type="button" onClick={() => setQuestions((l) => [...l, newQuestion()])} className="h-9 px-4 rounded-full bg-[#3669F6] text-white text-[13px] font-bold">
                   + Add question
+                </button>
+              )}
+              {!collectPhone && (
+                <button type="button" onClick={() => setCollectPhone(true)} className="h-9 px-3 rounded-full border border-dashed border-[#C9D0DC] bg-white text-[13px] font-bold text-[#14161C]">
+                  + Phone number
                 </button>
               )}
               {QUESTION_SUGGESTIONS.filter((sg) => !questions.some((q) => q.question === sg.question)).map((sg) => (

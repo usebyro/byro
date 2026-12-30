@@ -935,6 +935,8 @@ class PaystackPaymentViewSet(viewsets.ViewSet):
 
         # Get event
         event = get_object_or_404(Event, slug=event_slug, is_active=True, is_draft=False)
+        if not event.collect_phone:
+            buyer_phone = ''  # the organiser doesn't ask for it, so it is never kept
         if event.cancelled_at:
             return Response({'error': 'This event has been cancelled and is no longer selling tickets.'}, status=status.HTTP_400_BAD_REQUEST)
         if event.sales_closed:

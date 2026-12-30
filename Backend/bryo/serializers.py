@@ -470,7 +470,7 @@ class EventSerializer(serializers.ModelSerializer):
             'category', 'category_display',
             'day', 'time_from', 'time_to', 'location', 'address_private', 'description',
             'virtual_link', 'ticket_price', 'capacity', 'transferable',
-            'show_remaining_count', 'pass_fee_to_attendee', 'max_tickets_per_person', 'is_sold_out',
+            'show_remaining_count', 'collect_phone', 'pass_fee_to_attendee', 'max_tickets_per_person', 'is_sold_out',
             'event_image', 'event_image_url', 'visibility', 'timezone', 'hosted_by',
             'is_active', 'is_draft', 'sales_closed', 'cancelled_at', 'cancel_reason', 'created_at', 'updated_at',
             'cohosts', 'role', 'tiers',

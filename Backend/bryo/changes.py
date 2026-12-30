@@ -20,6 +20,7 @@ EVENT_FIELDS = [
     ('transferable', 'transfers allowed', 'text'),
     ('pass_fee_to_attendee', 'fee paid by attendee', 'text'),
     ('show_remaining_count', 'show tickets left', 'text'),
+    ('collect_phone', 'ask for phone number', 'text'),
     ('description', 'description', 'note'),
     ('event_image', 'image', 'note'),
 ]
