@@ -19,6 +19,9 @@ const nextConfig: NextConfig = {
       },
     }),
   },
+  // Always put the title, description and canonical in <head>. By default Next may stream them after the page
+  // body for crawlers it doesn't list, which includes the AI search bots. The pages wait for the same data anyway.
+  htmlLimitedBots: /.*/,
   images: {
     formats: ['image/avif', 'image/webp'],
     // Next 16 refuses to optimise images served from localhost. Allow it in dev

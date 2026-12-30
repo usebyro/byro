@@ -53,7 +53,7 @@ export async function generateMetadata({params}: PageProps): Promise<Metadata> {
       title: post.title,
       description,
       images: [image.url],
-      creator: '@byroafrica',
+      creator: '@usebyro',
     },
   }
 }

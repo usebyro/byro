@@ -25,8 +25,8 @@ describe("Event JSON-LD", () => {
   it("upcoming: scheduled, with the ticket offer and the original dates", () => {
     const ld = build(event, before);
     expect(ld.eventStatus).toBe("https://schema.org/EventScheduled");
-    expect(ld.startDate).toBe("2026-11-28T15:00:00");
-    expect(ld.endDate).toBe("2026-11-28T18:00:00");
+    expect(ld.startDate).toBe("2026-11-28T15:00:00+01:00");
+    expect(ld.endDate).toBe("2026-11-28T18:00:00+01:00");
     expect(ld.offers).toMatchObject({ price: "10000.00", priceCurrency: "NGN", availability: "https://schema.org/InStock" });
     expect(ld.organizer.url).toBe(`${SITE}/u/the-buj-playhouse`);
     expect(ld.image).toEqual(["https://img.example/e.png"]);
@@ -35,8 +35,8 @@ describe("Event JSON-LD", () => {
   it("ended: still EventScheduled with the same dates, and no offer", () => {
     const ld = build(event, after);
     expect(ld.eventStatus).toBe("https://schema.org/EventScheduled");
-    expect(ld.startDate).toBe("2026-11-28T15:00:00");
-    expect(ld.endDate).toBe("2026-11-28T18:00:00");
+    expect(ld.startDate).toBe("2026-11-28T15:00:00+01:00");
+    expect(ld.endDate).toBe("2026-11-28T18:00:00+01:00");
     expect(ld.offers).toBeUndefined();
   });
 
@@ -51,8 +51,30 @@ describe("Event JSON-LD", () => {
     expect(build(e, before).offers).toBeDefined();
     const ended = build(e, after);
     expect(ended.offers).toBeUndefined();
-    expect(ended.startDate).toBe("2026-11-28T15:00:00");
-    expect(ended.endDate).toBe("2026-11-28"); // falls back to the day, as before
+    expect(ended.startDate).toBe("2026-11-28T15:00:00+01:00");
+    expect(ended.endDate).toBeUndefined();
+  });
+
+  it("an end time equal to the start isn't a real end, and one before it is the next day", () => {
+    expect(build({ ...event, time_to: "15:00:00" }, before).endDate).toBeUndefined();
+    expect(build({ ...event, time_from: "22:00:00", time_to: "04:00:00" }, before).endDate).toBe("2026-11-29T04:00:00+01:00");
+  });
+
+  it("uses the event's own timezone, and Lagos for the old text label", () => {
+    expect(build({ ...event, timezone: "Africa/Accra" }, before).startDate).toBe("2026-11-28T15:00:00+00:00");
+    expect(build({ ...event, timezone: "GMT+0:00 Lagos" }, before).startDate).toBe("2026-11-28T15:00:00+01:00");
+  });
+
+  it("lists every ticket type, and says when one is sold out", () => {
+    const tiers = [{ name: "Regular", price: "5000.00", remaining: 0 }, { name: "VIP", price: "20000.00", remaining: null }];
+    const { offers } = build({ ...event, tiers }, before);
+    expect(offers).toHaveLength(2);
+    expect(offers[0]).toMatchObject({ name: "Regular", price: "5000.00", availability: "https://schema.org/SoldOut" });
+    expect(offers[1]).toMatchObject({ name: "VIP", availability: "https://schema.org/InStock" });
+  });
+
+  it("no offer when sales are closed", () => {
+    expect(build({ ...event, sales_closed: true }, before).offers).toBeUndefined();
   });
 
   it("escapes markup in event text so it can't break out of the script tag", async () => {

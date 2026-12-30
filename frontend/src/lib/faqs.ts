@@ -1,5 +1,17 @@
+import { DEFAULT_FEE_RATE } from "./pricing";
+
 /** The FAQ page's questions. One list, so the page and its search-engine data (FAQ schema) can't drift apart. */
 export const FAQS = [
+  {
+    topic: "about",
+    q: "What is Byro?",
+    a: "Byro is an events and ticketing platform based in Nigeria. You can find events, get tickets and collect a stamp for each one you attend. Organisers use it to create events, sell tickets, check guests in and get paid.",
+  },
+  {
+    topic: "about",
+    q: "What is a Byro stamp?",
+    a: "A stamp is a digital keepsake from an event you went to. When you're checked in at the door, the event's stamp is added to your passport on Byro.",
+  },
   {
     topic: "tickets",
     q: "How do I transfer a ticket to a friend?",
@@ -38,7 +50,12 @@ export const FAQS = [
   {
     topic: "organisers",
     q: "What does it cost to host on Byro?",
-    a: "Free events cost nothing. On paid tickets Byro takes a small service fee per sale, and you choose for each event whether guests pay it at checkout or you cover it. See Pricing for the exact rate and a calculator.",
+    a: `Free events cost nothing. On paid tickets Byro's standard service fee is ${DEFAULT_FEE_RATE * 100}% of the ticket price, and you choose for each event whether guests pay it at checkout or you cover it. Payment processing is charged separately. See Pricing for a calculator.`,
+  },
+  {
+    topic: "organisers",
+    q: "How do I sell tickets on Byro?",
+    a: "Sign in, create an event, add the date, place and ticket types, then publish it and share the link. Guests pay by card or bank transfer and get a ticket with a QR code by email. You scan the code at the door and withdraw your sales from Payouts.",
   },
   {
     topic: "organisers",

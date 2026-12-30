@@ -1,4 +1,4 @@
-import { eventState, type EventTiming } from "./eventStatus";
+import { eventState, zonedIso, type EventTiming } from "./eventStatus";
 
 /**
  * schema.org Event data for a public event page.
@@ -19,6 +19,9 @@ type JsonLdEvent = EventTiming & {
   owner_handle?: string;
   ticket_price?: number | string | null;
   created_at?: string | null;
+  is_sold_out?: boolean;
+  sales_closed?: boolean;
+  tiers?: { name?: string; price: number | string; remaining?: number | null }[];
 };
 
 export function toPlainText(html?: string | null): string {
@@ -38,10 +41,33 @@ export function serializeJsonLd(obj: unknown): string {
   return JSON.stringify(obj).replace(/</g, "\\u003c").replace(/>/g, "\\u003e").replace(/&/g, "\\u0026");
 }
 
-function combineDateTime(day?: string | null, t?: string | null) {
-  if (!day) return null;
-  if (!t) return day;
-  return `${day}T${t.length === 5 ? `${t}:00` : t}`;
+/**
+ * Start and end with the event's UTC offset, so nobody reads a Lagos time as their own. The end is left out
+ * when it isn't known (missing, or the same as the start), and lands on the next day for a night event.
+ */
+function eventDates(event: JsonLdEvent) {
+  const { day, time_from: from, time_to: to, timezone } = event;
+  if (!day) return {};
+  const startDate = (from && zonedIso(day, from, timezone)) || day;
+  if (!from || !to || to.slice(0, 5) === from.slice(0, 5)) return { startDate };
+  const endDate = zonedIso(day, to, timezone, to < from ? 1 : 0);
+  return { startDate, ...(endDate && { endDate }) };
+}
+
+/** One offer per ticket type, or a single offer from the event's own price. */
+function eventOffers(event: JsonLdEvent, pageUrl: string) {
+  const offer = (price: number | string, soldOut: boolean, name?: string) => ({
+    "@type": "Offer",
+    ...(name && { name }),
+    price: String(price),
+    priceCurrency: "NGN",
+    availability: soldOut ? "https://schema.org/SoldOut" : "https://schema.org/InStock",
+    url: pageUrl,
+    ...(event.created_at ? { validFrom: event.created_at } : {}),
+  });
+  const allGone = Boolean(event.is_sold_out);
+  if (event.tiers?.length) return event.tiers.map((t) => offer(t.price, allGone || t.remaining === 0, t.name));
+  return event.ticket_price != null ? offer(event.ticket_price, allGone) : null;
 }
 
 function resolveImageUrl(event: JsonLdEvent, apiBase?: string) {
@@ -78,10 +104,7 @@ export function buildEventJsonLd(
   const description = toPlainText(event.description);
   if (description) jsonLd.description = description.slice(0, 500);
 
-  const startDate = combineDateTime(event.day, event.time_from);
-  if (startDate) jsonLd.startDate = startDate;
-  const endDate = combineDateTime(event.day, event.time_to);
-  if (endDate) jsonLd.endDate = endDate;
+  Object.assign(jsonLd, eventDates(event));
 
   const imageUrl = resolveImageUrl(event, apiBase);
   if (imageUrl) jsonLd.image = [imageUrl];
@@ -89,7 +112,7 @@ export function buildEventJsonLd(
   if (isVirtual) {
     jsonLd.location = { "@type": "VirtualLocation", url: event.virtual_link };
   } else if (event.location) {
-    jsonLd.location = { "@type": "Place", name: event.location, address: event.location };
+    jsonLd.location = { "@type": "Place", name: toPlainText(event.location), address: toPlainText(event.location) };
   }
 
   if (organizerName) {
@@ -100,17 +123,9 @@ export function buildEventJsonLd(
     };
   }
 
-  const price = event.ticket_price != null ? String(event.ticket_price) : null;
-  if (price != null && state === "upcoming") {
-    jsonLd.offers = {
-      "@type": "Offer",
-      price,
-      priceCurrency: "NGN",
-      availability: "https://schema.org/InStock",
-      url: pageUrl,
-      ...(event.created_at ? { validFrom: event.created_at } : {}),
-    };
-  }
+  // Nothing to buy once it's over, cancelled, or closed to new sales.
+  const offers = state === "upcoming" && !event.sales_closed ? eventOffers(event, pageUrl) : null;
+  if (offers) jsonLd.offers = offers;
 
   return jsonLd;
 }

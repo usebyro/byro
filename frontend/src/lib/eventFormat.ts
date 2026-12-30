@@ -120,6 +120,11 @@ export function categoryTone(category: string, display?: string): Tone {
   return display ? { ...t, label: display } : t;
 }
 
+/** A category with its own Discover page (/discover?category=...). "Other" isn't something people look for. */
+export function isBrowseCategory(category?: string): category is string {
+  return !!category && category !== "other" && Object.hasOwn(TONES, category);
+}
+
 export function eventInitials(name: string) {
   return name
     .split(/\s+/)

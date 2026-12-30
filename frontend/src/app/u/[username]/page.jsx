@@ -1,5 +1,8 @@
 import { notFound } from "next/navigation";
 import { SITE_URL } from "@/lib/site";
+import { apiGet } from "@/lib/serverApi";
+import { profileJsonLd } from "@/lib/seo";
+import { serializeJsonLd } from "@/lib/jsonLd";
 import PublicProfileClient from "./PublicProfileClient";
 
 const API_BASE = (() => {
@@ -61,7 +64,20 @@ export async function generateMetadata({ params }) {
 export default async function UserProfilePage({ params }) {
   const { username } = await params;
   // Same fetch as generateMetadata, so it costs nothing extra. A handle nobody has is a real 404.
-  const { missing } = await fetchProfileData(username);
+  const { profile, missing } = await fetchProfileData(username);
   if (missing) notFound();
-  return <PublicProfileClient username={username} />;
+  // Rendered on the server with the organiser's details and events, so they're in the HTML.
+  const handle = profile?.handle || username;
+  const events = profile ? await apiGet(`events/?host=${encodeURIComponent(handle.toLowerCase())}`) : null;
+  return (
+    <>
+      {profile && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: serializeJsonLd(profileJsonLd(profile, `${SITE_URL}/u/${handle}`)) }}
+        />
+      )}
+      <PublicProfileClient username={username} initialProfile={events ? profile : null} initialEvents={events} />
+    </>
+  );
 }

@@ -1,13 +1,14 @@
+import { pageMetadata } from "@/lib/seo";
 import Link from "next/link";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 
-export const metadata = {
-  title: "Privacy Policy",
-  alternates: { canonical: "/privacy" },
+export const metadata = pageMetadata({
+  title: "Privacy Policy | Byro",
   description:
     "How Byro collects, uses, shares and protects your personal data, including data received from Google sign-in.",
-};
+  path: "/privacy",
+});
 
 const H2 = "text-lg font-semibold text-gray-900 mb-2";
 const MAIL = "text-blue-600 hover:underline";

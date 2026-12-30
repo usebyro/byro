@@ -1,5 +1,7 @@
 import "./globals.css";
 import { SITE_URL } from '@/lib/site';
+import { siteJsonLd } from '@/lib/seo';
+import { serializeJsonLd } from '@/lib/jsonLd';
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import Script from "next/script";
@@ -146,22 +148,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
-            __html: JSON.stringify([
-              {
-                "@context": "https://schema.org",
-                "@type": "Organization",
-                name: "Byro",
-                url: SITE_URL,
-                logo: `${SITE_URL}/favicon_io/android-chrome-512x512.png`,
-                sameAs: ["https://twitter.com/byroafrica"],
-              },
-              {
-                "@context": "https://schema.org",
-                "@type": "WebSite",
-                name: "Byro",
-                url: SITE_URL,
-              },
-            ]),
+            __html: serializeJsonLd(siteJsonLd),
           }}
         />
         <AppToaster />

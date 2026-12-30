@@ -1,4 +1,5 @@
 import { SITE_URL as BASE_URL } from '@/lib/site';
+import { isBrowseCategory } from '@/lib/eventFormat';
 import { getBlogPosts } from './blog/blog-data';
 
 // Same rule as the rest of the app: the API lives under /api/.
@@ -34,12 +35,20 @@ async function getJson(path) {
 export default async function sitemap() {
   const now = new Date();
 
-  const entries = staticPages.map(({ url, priority, changeFrequency }) => ({
-    url,
-    lastModified: now,
-    changeFrequency,
-    priority,
-  }));
+  // lastModified is only given where we know it. Stamping "now" on every page each time teaches
+  // Google to ignore the dates, including the real ones on events.
+  const entries = [...staticPages];
+
+  // Category pages that have something on them (an empty one is noindex, see discover/page.tsx).
+  try {
+    const { categories = [] } = await getJson('events/categories/');
+    for (const c of categories) {
+      if (!c.count || !isBrowseCategory(c.value)) continue;
+      entries.push({ url: `${BASE_URL}/discover?category=${c.value}`, changeFrequency: 'daily', priority: 0.7 });
+    }
+  } catch (err) {
+    console.error('[sitemap] Failed to fetch categories:', err);
+  }
 
   // Live event pages. They live at /discover/{slug}, NOT /events/{slug}.
   try {
@@ -52,7 +61,7 @@ export default async function sitemap() {
       if (e.day && new Date(`${e.day}T23:59:59Z`) < cutoff) continue;
       entries.push({
         url: `${BASE_URL}/discover/${e.slug}`,
-        lastModified: e.updated_at ? new Date(e.updated_at) : now,
+        ...(e.updated_at && { lastModified: new Date(e.updated_at) }),
         changeFrequency: 'weekly',
         priority: 0.8,
       });
@@ -70,7 +79,6 @@ export default async function sitemap() {
         if (!c.handle) continue;
         entries.push({
           url: `${BASE_URL}/u/${c.handle}`,
-          lastModified: now,
           changeFrequency: 'weekly',
           priority: 0.6,
         });
@@ -86,7 +94,7 @@ export default async function sitemap() {
     if (!post.slug) continue;
     entries.push({
       url: `${BASE_URL}/blog/${post.slug}`,
-      lastModified: post.publishedAt ? new Date(post.publishedAt) : now,
+      ...(post.publishedAt && { lastModified: new Date(post.publishedAt) }),
       changeFrequency: 'monthly',
       priority: 0.5,
     });

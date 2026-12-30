@@ -1,20 +1,33 @@
 # Byro
 
-> Byro is an events platform for Nigeria and Africa. People find events near them, get tickets in seconds, and collect a stamp in their passport every time they show up. Organisers create events, sell tickets and check guests in.
+> Byro is an events and ticketing platform based in Nigeria. People find events, get tickets in seconds, and collect a stamp in their passport every time they show up. Organisers create events, sell tickets, check guests in and get paid.
 
 Site: https://www.usebyro.com
 
+## Key facts
+- Free events cost nothing for the organiser or their guests.
+- On paid tickets, Byro's standard service fee is 5% of the ticket price. The organiser chooses whether guests pay it at checkout or they cover it. Payment processing is charged separately.
+- Guests pay in naira by card or bank transfer, and don't need a Byro account to buy a ticket.
+- Payouts go to the organiser's bank account and are processed the same day they are requested.
+- Tickets can't be refunded on request. If an organiser cancels an event, buyers get the ticket price back automatically; service and processing fees aren't refunded.
+- Tickets have a QR code that is scanned at the door. Organisers check guests in with a phone camera or from the guest list.
+
 ## For people going out
-- [Discover events](https://www.usebyro.com/discover): concerts, sports, nightlife, conferences and community events, searchable by city and category.
-- [Communities](https://www.usebyro.com/communities): organisers and groups on Byro, with their upcoming events.
+- [Discover events](https://www.usebyro.com/discover): concerts, sports, nightlife, conferences and community events, searchable by area, date, price and category.
+- [Communities](https://www.usebyro.com/communities): organisers and groups on Byro, with their upcoming and past events.
 - [Refund policy](https://www.usebyro.com/refund-policy): when ticket buyers are refunded, and how long it takes.
 
 ## For organisers
-- [Pricing](https://www.usebyro.com/pricing): what Byro charges and how payouts work.
-- [FAQ](https://www.usebyro.com/faq): hosting events, selling tickets, check-in, payouts and cancelling.
+- [Pricing](https://www.usebyro.com/pricing): what Byro charges, with a calculator for what you take home.
+- [FAQ](https://www.usebyro.com/faq): selling tickets, fees, check-in, payouts, transfers and cancelling.
+- [Create an event](https://www.usebyro.com/events/create)
 
 ## About and legal
 - [Blog](https://www.usebyro.com/blog)
 - [Terms](https://www.usebyro.com/terms)
 - [Privacy](https://www.usebyro.com/privacy)
+- Company: Byro Ticketing Solutions, Nigeria
 - Support: support@usebyro.com
+- X: https://x.com/usebyro
+- Instagram: https://instagram.com/usebyro_
+- TikTok: https://www.tiktok.com/@usebyro_

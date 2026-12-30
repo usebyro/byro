@@ -161,7 +161,11 @@ export default function FAQPage() {
               const isOpen = openIndex === i;
               return (
                 <div key={i}>
+                  <h3>
                   <button
+                    type="button"
+                    aria-expanded={isOpen}
+                    aria-controls={`faq-${i}`}
                     onClick={() => setOpenIndex(isOpen ? null : i)}
                     className="w-full flex items-center justify-between px-6 py-5 text-left hover:bg-gray-50 transition-colors"
                   >
@@ -170,11 +174,11 @@ export default function FAQPage() {
                       <HugeiconsIcon icon={ArrowRight01Icon} size={16} />
                     </span>
                   </button>
-                  {isOpen && (
-                    <div className="px-6 pb-5 text-sm text-gray-500 leading-relaxed bg-gray-50/60">
-                      {faq.a}
-                    </div>
-                  )}
+                  </h3>
+                  {/* Always in the page, so search engines and AI tools can read the answer while it's closed. */}
+                  <div id={`faq-${i}`} hidden={!isOpen} className="px-6 pb-5 text-sm text-gray-500 leading-relaxed bg-gray-50/60">
+                    {faq.a}
+                  </div>
                 </div>
               );
             })}

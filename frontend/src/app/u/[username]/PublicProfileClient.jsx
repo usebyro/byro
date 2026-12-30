@@ -27,13 +27,24 @@ const CATEGORY_LABELS = { tech: "Tech", music: "Music", fitness: "Fitness", fait
 const socialLink =
   "flex h-10 w-10 items-center justify-center rounded-full border border-line text-ink transition-[background-color,scale] hover:bg-mist active:scale-[0.96] focus:outline-none focus-visible:ring-2 focus-visible:ring-brand";
 
-export default function PublicProfileClient({ username }) {
-  const [profile, setProfile] = useState(null);
-  const [events, setEvents] = useState([]);
-  const [loading, setLoading] = useState(true);
+/** This community's events from the API's list, in whichever shape it came. */
+function eventsOf(data, handle) {
+  const list = Array.isArray(data) ? data : Array.isArray(data?.results) ? data.results : [];
+  // Belt and braces until every server has the host filter: keep the handle check.
+  return list.filter((evt) => (evt.owner_handle || "").toLowerCase() === handle.toLowerCase());
+}
+
+/**
+ * `initialProfile` and `initialEvents` come from the server, so the page arrives with its content. They are
+ * the signed-out view: the browser fetches again for what depends on the viewer (following, events attended).
+ */
+export default function PublicProfileClient({ username, initialProfile = null, initialEvents = null }) {
+  const [profile, setProfile] = useState(initialProfile);
+  const [events, setEvents] = useState(() => (initialProfile ? eventsOf(initialEvents, initialProfile.handle || username) : []));
+  const [loading, setLoading] = useState(!initialProfile);
   const [error, setError] = useState("");
   const [tab, setTab] = useState("upcoming");
-  const [followers, setFollowers] = useState(0);
+  const [followers, setFollowers] = useState(initialProfile?.followers_count ?? 0);
   const [page, setPage] = useState("events"); // events | merch
   const [openMerch, setOpenMerch] = useState(null);
 
@@ -52,7 +63,6 @@ export default function PublicProfileClient({ username }) {
 
     const fetchData = async () => {
       try {
-        setLoading(true);
         // Fetch public profile
         const profileData = await API.getPublicProfile(username);
         setProfile(profileData);
@@ -61,21 +71,18 @@ export default function PublicProfileClient({ username }) {
         // Only this community's events, matched on the server by its handle.
         const handle = (profileData.handle || username || "").toLowerCase();
         const eventsRes = await API.getEvents({ host: handle });
-        const list = Array.isArray(eventsRes) ? eventsRes : Array.isArray(eventsRes?.results) ? eventsRes.results : [];
-        // Belt and braces until every server has the filter: keep the handle check.
-        const filtered = list.filter((evt) => (evt.owner_handle || "").toLowerCase() === handle);
-
-        setEvents(filtered);
+        setEvents(eventsOf(eventsRes, handle));
       } catch (err) {
         console.error(err);
-        setError(err.message || "Failed to load profile");
+        // With the server's copy on screen, a failed refresh changes nothing.
+        if (!initialProfile) setError(err.message || "Failed to load profile");
       } finally {
         setLoading(false);
       }
     };
 
     fetchData();
-  }, [username]);
+  }, [username, initialProfile]);
 
   // Separate upcoming and past events
   const { upcomingEvents, pastEvents } = useMemo(() => {
@@ -338,8 +345,9 @@ export default function PublicProfileClient({ username }) {
                 </div>
               </div>
 
-              {tab === "upcoming" &&
-                (upcomingEvents.length > 0 ? (
+              {/* Both lists stay in the page, so past events are linked for search engines too. */}
+              <div hidden={tab !== "upcoming"}>
+                {upcomingEvents.length > 0 ? (
                   <div className="flex flex-col border-b border-hairline">
                     {upcomingEvents.map((evt) => {
                       const parts = dayParts(evt.day);
@@ -373,10 +381,11 @@ export default function PublicProfileClient({ username }) {
                   </div>
                 ) : (
                   <EmptyState message="Nothing coming up right now." />
-                ))}
+                )}
+              </div>
 
-              {tab === "past" &&
-                (pastEvents.length > 0 ? (
+              <div hidden={tab !== "past"}>
+                {pastEvents.length > 0 ? (
                   <div className="flex flex-col gap-7">
                     <div className="grid gap-x-5 gap-y-7 sm:grid-cols-2 lg:grid-cols-3">
                       {visiblePast.map((evt) => (
@@ -408,7 +417,8 @@ export default function PublicProfileClient({ username }) {
                   </div>
                 ) : (
                   <EmptyState message="No past events yet." />
-                ))}
+                )}
+              </div>
             </section>
           )}
 
