@@ -36,7 +36,7 @@ const items = [
 
 export default function TrustRow() {
   return (
-    <section className="mx-auto grid max-w-[1440px] gap-8 px-4 pt-16 md:grid-cols-3 md:gap-12 md:px-12 md:pt-[120px] xl:px-24">
+    <section data-nosnippet className="mx-auto grid max-w-[1440px] gap-8 px-4 pt-16 md:grid-cols-3 md:gap-12 md:px-12 md:pt-[120px] xl:px-24">
       {items.map((it, i) => (
         <Reveal key={it.title} delay={i * 130} className="flex gap-4">
           <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl ${it.bg}`}>

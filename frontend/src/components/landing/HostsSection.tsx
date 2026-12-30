@@ -70,7 +70,7 @@ export default function HostsSection() {
           </Link>
         </Reveal>
 
-        <div aria-hidden="true" className="relative hidden flex-1 lg:block">
+        <div data-nosnippet aria-hidden="true" className="relative hidden flex-1 lg:block">
           <Reveal className="absolute left-[70px] top-[-10px]">
             <div className="h-[600px] w-[300px] rounded-[44px] bg-ink p-2.5 shadow-[0_30px_70px_rgba(20,22,28,0.25)]">
               <div className="flex h-[580px] w-[280px] flex-col overflow-hidden rounded-[36px] bg-white">

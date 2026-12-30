@@ -61,7 +61,7 @@ export default function Hero({ event }: { event?: EventLike }) {
           </h1>
 
           <p style={{ animationDelay: "0.16s" }} className="byro-in mt-4 max-w-[470px] text-pretty text-base leading-[1.55] text-muted md:mt-[26px] md:text-[19px] md:leading-[1.6]">
-            Find events near you, get your ticket in seconds, and collect a stamp every time you show up.
+            Byro is where you find events near you, get your ticket in seconds and collect a stamp for every event you attend.
           </p>
 
           <form
@@ -115,7 +115,7 @@ export default function Hero({ event }: { event?: EventLike }) {
           </div>
         </div>
 
-        <div className="byro-float relative mx-auto mt-10 h-[290px] w-[340px] lg:absolute lg:right-4 lg:top-[90px] lg:mt-0 lg:h-[380px] lg:w-[450px] xl:right-8 xl:h-[450px] xl:w-[530px] min-[1440px]:right-[60px] min-[1440px]:top-[110px] min-[1440px]:h-[520px] min-[1440px]:w-[620px]">
+        <div data-nosnippet className="byro-float relative mx-auto mt-10 h-[290px] w-[340px] lg:absolute lg:right-4 lg:top-[90px] lg:mt-0 lg:h-[380px] lg:w-[450px] xl:right-8 xl:h-[450px] xl:w-[530px] min-[1440px]:right-[60px] min-[1440px]:top-[110px] min-[1440px]:h-[520px] min-[1440px]:w-[620px]">
           <div aria-hidden="true" className="absolute -inset-x-6 -top-6 bottom-0 rounded-full bg-sky lg:hidden" />
           {/* The entrance animation sits on the outer div: it would cancel the scale if they shared an element. */}
           <div className="byro-passport">

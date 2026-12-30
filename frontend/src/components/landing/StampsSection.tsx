@@ -45,7 +45,7 @@ export default function StampsSection() {
         </Reveal>
 
         {/* mobile: three overlapping stamps */}
-        <div aria-hidden="true" className="relative mx-[22px] mb-8 h-[170px] lg:hidden">
+        <div data-nosnippet aria-hidden="true" className="relative mx-[22px] mb-8 h-[170px] lg:hidden">
           {[wall[0], wall[1], wall[2]].map((s, i) => (
             <Reveal key={s.name} variant="stamp" delay={i * 140} className="absolute" style={{ left: i * 112, top: i === 1 ? 30 : i === 2 ? -6 : 8 }}>
               <Stamp {...s} size={i === 1 ? 110 : 120} filled={i !== 1} tilt={i === 0 ? -10 : i === 1 ? 7 : -4} />
@@ -54,7 +54,7 @@ export default function StampsSection() {
         </div>
 
         {/* desktop: the wall */}
-        <div aria-hidden="true" className="relative hidden flex-1 lg:block">
+        <div data-nosnippet aria-hidden="true" className="relative hidden flex-1 lg:block">
           <div className="absolute left-0 top-0 h-[560px] w-[760px] origin-top-left lg:scale-[0.5] xl:scale-[0.8] min-[1440px]:scale-100">
             {wall.map((s, i) => (
               <Reveal
