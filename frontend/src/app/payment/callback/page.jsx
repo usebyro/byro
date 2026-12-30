@@ -60,6 +60,7 @@ function PaymentCallbackContent() {
             eventDate: event?.day || ticket?.event_date || "",
             timeFrom: event?.time_from || ticket?.event_time || "",
             eventLocation: event?.location || ticket?.event_location || "",
+            virtualLink: event?.virtual_link || ticket?.event_virtual_link || "",
             ticketId: ticket?.ticket_id || ticket?.id,
           };
 

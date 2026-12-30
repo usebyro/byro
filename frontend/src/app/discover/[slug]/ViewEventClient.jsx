@@ -356,6 +356,9 @@ export default function ViewEventClient({ slug, initialEvent = null }) {
   const mapsUrl = event.location
     ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(event.location)}`
     : null;
+  // The API leaves the joining link out (link_hidden) until you hold a ticket, when the event is paid or the organiser asked.
+  const joinUrl = event.virtual_link;
+  const isOnline = Boolean(joinUrl || event.link_hidden);
   const stampCity = stampCityOf(event.location);
   const stampDate = stampDateOf(event.day);
   const orgInitial = (event.owner_name || event.owner_handle || "B")[0].toUpperCase();
@@ -505,7 +508,15 @@ export default function ViewEventClient({ slug, initialEvent = null }) {
                           <span className="mt-1 block break-words text-sm leading-snug text-muted">You&apos;ll find it on your ticket.</span>
                         </>
                       ) : (
-                      <b className="break-words">{event.location || "Location to be announced"}</b>
+                      <b className="break-words">{event.location || (isOnline ? "Online" : "Location to be announced")}</b>
+                      )}
+                      {joinUrl && (
+                        <a href={joinUrl} target="_blank" rel="noopener noreferrer" className="mt-1 block break-all text-sm font-bold text-brand hover:text-brand-dark">
+                          {joinUrl}
+                        </a>
+                      )}
+                      {event.link_hidden && !event.address_hidden && (
+                        <span className="mt-1 block text-sm leading-snug text-muted">You&apos;ll find the joining link on your ticket.</span>
                       )}
                       {mapsUrl && (
                         <>

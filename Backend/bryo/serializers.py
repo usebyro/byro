@@ -568,11 +568,15 @@ class EventSerializer(serializers.ModelSerializer):
 
         # A private address is for ticket holders and the team only. Everyone else gets a flag
         # to show "shared after you get your ticket" instead of the venue and any online link.
+        # An event that is only online has no venue to hide, so it gets `link_hidden` alone.
         data['address_hidden'] = False
+        data['link_hidden'] = False
+        if instance.virtual_link and not instance.can_see_link(user):
+            data['virtual_link'] = None
+            data['link_hidden'] = True
         if instance.address_private and not instance.can_see_address(user):
             data['location'] = ''
-            data['virtual_link'] = None
-            data['address_hidden'] = True
+            data['address_hidden'] = bool(instance.location) or not instance.virtual_link
         return data
 
     def create(self, validated_data):
@@ -594,6 +598,7 @@ class TicketSerializer(serializers.ModelSerializer):
     event_date = serializers.DateField(source='event.day', read_only=True)
     event_time = serializers.TimeField(source='event.time_from', read_only=True)
     event_location = serializers.CharField(source='event.location', read_only=True)
+    event_virtual_link = serializers.CharField(source='event.virtual_link', read_only=True)
     event_address_private = serializers.BooleanField(source='event.address_private', read_only=True)
     event_image_url = serializers.SerializerMethodField()
     transferable = serializers.BooleanField(source='event.transferable', read_only=True)
@@ -613,7 +618,7 @@ class TicketSerializer(serializers.ModelSerializer):
         model = Ticket
         fields = [
             'ticket_id', 'event_cancelled_at', 'event_cancel_reason', 'refund', 'event', 'event_name', 'event_slug', 'event_hosted_by', 'ticket_price', 'price_paid',
-            'event_date', 'event_time', 'event_location', 'event_address_private', 'event_image_url',
+            'event_date', 'event_time', 'event_location', 'event_virtual_link', 'event_address_private', 'event_image_url',
             'tier', 'tier_name', 'tier_price',
             'original_owner_name', 'original_owner_email',
             'current_owner_name', 'current_owner_email',
@@ -626,7 +631,7 @@ class TicketSerializer(serializers.ModelSerializer):
             'ticket_id', 'is_transferred', 'created_at',
             'checked_in', 'checked_in_at', 'qr_token',
             'event_name', 'event_slug', 'event_date', 'event_time',
-            'event_location', 'event_address_private', 'event_image_url', 'tier_name', 'tier_price',
+            'event_location', 'event_virtual_link', 'event_address_private', 'event_image_url', 'tier_name', 'tier_price',
             'event_hosted_by', 'ticket_price', 'price_paid',
         ]
 

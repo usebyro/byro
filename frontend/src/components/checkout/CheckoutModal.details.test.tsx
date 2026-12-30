@@ -80,6 +80,8 @@ describe("checkout: location on the order card", () => {
   it.each([
     [{ location: "Lagos" }, "Lagos"],
     [{ location: "" }, "Location to be announced"],
+    [{ location: "", virtual_link: "https://x.com/i/spaces/abc" }, "Online"],
+    [{ location: "", link_hidden: true }, "Online"],
     [{ location: "", address_hidden: true }, "Shared after you get a ticket"],
   ])("%o shows %s", (extra, text) => {
     open(0, extra);

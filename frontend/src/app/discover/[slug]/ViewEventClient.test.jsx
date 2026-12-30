@@ -161,3 +161,26 @@ describe("event page: discount code link", () => {
     expect(screen.getByTestId("checkout")).toHaveAttribute("data-promo", "");
   });
 });
+
+describe("event page: online events", () => {
+  const link = "https://x.com/i/spaces/abc";
+
+  it("shows the joining link of a free event", () => {
+    open(event({ location: "", virtual_link: link, ticket_price: "0.00" }));
+    expect(screen.getByText("Online")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: link })).toHaveAttribute("href", link);
+    expect(screen.queryByText("Location to be announced")).not.toBeInTheDocument();
+  });
+
+  it("says the link is on the ticket when the API holds it back", () => {
+    open(event({ location: "", virtual_link: null, link_hidden: true }));
+    expect(screen.getByText("Online")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: link })).not.toBeInTheDocument();
+    expect(screen.getByText(/joining link on your ticket/)).toBeInTheDocument();
+  });
+
+  it("still says to be announced with no venue and no link", () => {
+    open(event({ location: "", virtual_link: null }));
+    expect(screen.getByText("Location to be announced")).toBeInTheDocument();
+  });
+});

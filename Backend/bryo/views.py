@@ -276,6 +276,7 @@ def send_ticket_confirmation_email(ticket, customer_name, customer_email, event)
     from .emails import _money, format_event_date, format_event_time
     ticket_url = f"{settings.SITE_URL}/ticket/{ticket.ticket_id}"
     date_str = format_event_date(event.day)
+    where = ' · '.join(filter(None, [event.location, event.virtual_link]))  # the venue, the joining link, or both
     time_str = format_event_time(event.time_from, event.timezone)
     tier_name = ticket.tier.name if ticket.tier else "General admission"
     from .refunds import ticket_price_paid
@@ -291,7 +292,7 @@ def send_ticket_confirmation_email(ticket, customer_name, customer_email, event)
         event_name=event.name,
         date=date_str,
         time=time_str,
-        location=event.location or '',
+        location=where,
         ticket_id=str(ticket.ticket_id),
         form_answers=form_answers,
         ticket_url=ticket_url,
@@ -304,7 +305,7 @@ def send_ticket_confirmation_email(ticket, customer_name, customer_email, event)
         event_name=event.name,
         date_str=date_str,
         time_str=time_str,
-        location=event.location or '',
+        location=event.location or ('Online' if event.virtual_link else ''),
         attendee_name=customer_name,
         ticket_id=str(ticket.ticket_id),
         qr_data=str(ticket.qr_token),
@@ -322,7 +323,7 @@ def send_ticket_confirmation_email(ticket, customer_name, customer_email, event)
     ics_bytes = generate_ics(
         event_name=event.name,
         description=event.description,
-        location=event.location or '',
+        location=where,
         start=start,
         end=end,
         organizer_name='Byro',

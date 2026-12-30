@@ -23,6 +23,10 @@ interface Event {
   location: string;
   /** The organiser keeps the address for ticket holders, so `location` is blank. */
   address_hidden?: boolean;
+  /** The joining link, for online events. */
+  virtual_link?: string | null;
+  /** The event is online, but the link is only for ticket holders, so `virtual_link` is blank. */
+  link_hidden?: boolean;
   ticket_price: number | string;
   event_image_url?: string;
   is_active: boolean;
@@ -472,6 +476,7 @@ export default function CheckoutModal({ event, onClose, tiers: tiersProp, initia
           eventDate: event.day,
           timeFrom: event.time_from,
           eventLocation: ticket?.event_location || event.location,
+          virtualLink: ticket?.event_virtual_link || event.virtual_link || "",
           ticketId: ticket?.id || ticket?.ticket_id,
         };
         localStorage.setItem("ticketData", JSON.stringify(ticketData));
@@ -1175,7 +1180,7 @@ export default function CheckoutModal({ event, onClose, tiers: tiersProp, initia
                       <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
                       <circle cx="12" cy="10" r="3" />
                     </svg>
-                    {event.address_hidden ? "Shared after you get a ticket" : event.location || "Location to be announced"}
+                    {event.address_hidden ? "Shared after you get a ticket" : event.location || (event.virtual_link || event.link_hidden ? "Online" : "Location to be announced")}
                   </div>
 
                   {subtotal > 0 && (

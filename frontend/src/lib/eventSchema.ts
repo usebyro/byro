@@ -13,6 +13,7 @@ type JsonLdEvent = EventTiming & {
   description?: string;
   location?: string;
   virtual_link?: string | null;
+  link_hidden?: boolean;
   event_image_url?: string | null;
   event_image?: string | null;
   hosted_by?: string;
@@ -87,7 +88,7 @@ export function buildEventJsonLd(
 ) {
   if (!event) return null;
   const state = eventState(event, now);
-  const isVirtual = Boolean(event.virtual_link);
+  const isVirtual = Boolean(event.virtual_link || event.link_hidden);
   const organizerName = event.hosted_by || event.owner_handle;
 
   const jsonLd: Record<string, unknown> = {
@@ -110,7 +111,7 @@ export function buildEventJsonLd(
   if (imageUrl) jsonLd.image = [imageUrl];
 
   if (isVirtual) {
-    jsonLd.location = { "@type": "VirtualLocation", url: event.virtual_link };
+    jsonLd.location = { "@type": "VirtualLocation", url: event.virtual_link || pageUrl };
   } else if (event.location) {
     jsonLd.location = { "@type": "Place", name: toPlainText(event.location), address: toPlainText(event.location) };
   }
