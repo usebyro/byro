@@ -1175,7 +1175,7 @@ export default function CheckoutModal({ event, onClose, tiers: tiersProp, initia
                       <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
                       <circle cx="12" cy="10" r="3" />
                     </svg>
-                    {event.address_hidden ? "Shared after you get a ticket" : event.location}
+                    {event.address_hidden ? "Shared after you get a ticket" : event.location || "Location to be announced"}
                   </div>
 
                   {subtotal > 0 && (
