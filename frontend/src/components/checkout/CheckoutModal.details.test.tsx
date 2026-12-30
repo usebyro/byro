@@ -75,3 +75,14 @@ describe("checkout: a free ticket never mentions paying", () => {
     expect(screen.getByText(/3 Pay/)).toBeInTheDocument();
   });
 });
+
+describe("checkout: location on the order card", () => {
+  it.each([
+    [{ location: "Lagos" }, "Lagos"],
+    [{ location: "" }, "Location to be announced"],
+    [{ location: "", address_hidden: true }, "Shared after you get a ticket"],
+  ])("%o shows %s", (extra, text) => {
+    open(0, extra);
+    expect(screen.getByText(text)).toBeInTheDocument();
+  });
+});

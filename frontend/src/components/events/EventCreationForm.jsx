@@ -172,7 +172,7 @@ const QUESTION_KINDS = [
   { id: "textarea", label: "Long answer" },
 ];
 const QUESTION_SUGGESTIONS = [
-  { question: "Dietary needs", kind: "choice", options: ["None", "Vegetarian", "Vegan", "Allergies"] },
+  { question: "Any dietary needs?", kind: "choice", options: ["None", "Vegetarian", "Vegan", "Allergies"] },
   { question: "Is this your first time at one of our events?", kind: "yesno", options: [] },
   { question: "Anything we should know?", kind: "textarea", options: [] },
 ];
@@ -1355,9 +1355,9 @@ export default function EventCreationForm({ editSlug = null, initialData = null,
                   key={sg.question}
                   type="button"
                   onClick={() => setQuestions((l) => [...l, newQuestion({ question: sg.question, kind: sg.kind, options: sg.options.length ? sg.options : ["", ""] })])}
-                  className="h-9 px-3 rounded-full border border-dashed border-[#C9D0DC] bg-white text-[13px] font-bold text-[#14161C]"
+                  className="min-h-9 px-3 py-1.5 text-left rounded-[18px] border border-dashed border-[#C9D0DC] bg-white text-[13px] font-bold text-[#14161C]"
                 >
-                  + {sg.question.length > 28 ? `${sg.question.slice(0, 26)}…` : sg.question}
+                  + {sg.question}
                 </button>
               ))}
             </div>
