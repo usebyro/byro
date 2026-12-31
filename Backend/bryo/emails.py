@@ -256,6 +256,11 @@ def _maps_link(location):
     return f"https://www.google.com/maps/search/?api=1&query={quote(location)}"
 
 
+def _join_link(url):
+    """An online event's joining link, clickable and written out in full."""
+    return f'<a href="{_h(url)}" style="color:{BRAND_DARK};text-decoration:underline;word-break:break-all;">{_h(url)}</a>'
+
+
 def _api_public_url():
     from django.conf import settings
     return getattr(settings, "API_PUBLIC_URL", "https://byro-production.up.railway.app").rstrip("/")
@@ -267,7 +272,7 @@ def _api_public_url():
 
 def ticket_confirmation_email(name, event_name, date, time, location, ticket_id, form_answers=None, ticket_url=None,
                               tier_label=None, holder_name=None, bought_by=None, qr_url=None, calendar_url=None,
-                              shared_order=False):
+                              shared_order=False, virtual_link=None):
     """
     "You're going to {event}": one email per ticket, with the ticket image attached.
 
@@ -282,6 +287,8 @@ def ticket_confirmation_email(name, event_name, date, time, location, ticket_id,
     rows = [("Event", _h(event_name)), ("Date", _h(when))]
     if location:
         rows.append(("Venue", _h(location)))
+    if virtual_link:
+        rows.append(("Join link", _join_link(virtual_link)))
     if tier_label:
         rows.append(("Ticket", _h(tier_label)))
     rows.append(("Name", _h(holder_name or name)))
@@ -319,6 +326,7 @@ def ticket_confirmation_email(name, event_name, date, time, location, ticket_id,
         f"You're going, {_first(holder_name or name)}\n\n"
         f"Here's your ticket for {event_name}. It's just for you.{note_text}\n\n"
         f"Event: {event_name}\nDate: {when}\n" + (f"Venue: {location}\n" if location else "")
+        + (f"Join link: {virtual_link}\n" if virtual_link else "")
         + (f"Ticket: {tier_label}\n" if tier_label else "") + f"Name: {holder_name or name}\n\n"
         + answers_text
         + "Your ticket is attached to this email. Show it at entry.\n\n"
@@ -338,7 +346,7 @@ def event_reminder_email(name, event_name, date, time, location, ticket_url=None
     if location:
         rows.append(("Where", f'{_h(location)} · <a href="{_maps_link(location)}" style="color:{BRAND_DARK};text-decoration:none;">Get directions</a>'))
     if virtual_link:
-        rows.append(("Join link", f'<a href="{_h(virtual_link)}" style="color:{BRAND_DARK};text-decoration:none;">{_h(virtual_link)}</a>'))
+        rows.append(("Join link", _join_link(virtual_link)))
     if tier_label:
         rows.append(("Your ticket", _h(tier_label)))
 
@@ -1151,11 +1159,15 @@ def order_refunded_email(name, event_name, refund_amount, reason=""):
 
 def event_changed_email(name, event_name, changes, event_url=None, ticket_url=None):
     """
-    To everyone holding a ticket when the organiser changes the date, time or place.
+    To everyone holding a ticket when the organiser changes the date, time, place or joining link.
 
     `changes` is a list of (label, old, new) text, e.g. ("Date", "Sat, 24 Oct 2026", "Fri, 14 Nov 2026").
+    An empty `old` shows only the new value, so nobody follows an old joining link by mistake.
     """
-    rows = [(label, f"{_h(old)} &#8594; <b>{_h(new)}</b>") for label, old, new in changes]
+    def shown(old, new):
+        value = _join_link(new) if new.startswith(("https://", "http://")) else f"<b>{_h(new)}</b>"
+        return f"{_h(old)} &#8594; {value}" if old else value
+    rows = [(label, shown(old, new)) for label, old, new in changes]
     buttons = []
     if ticket_url:
         buttons.append(_btn(ticket_url, "View your ticket"))
@@ -1172,11 +1184,11 @@ def event_changed_email(name, event_name, changes, event_url=None, ticket_url=No
         f"{_h(event_name)} has changed",
         body_html,
         "You&#8217;re getting this because you hold a ticket to this event.",
-        preheader="The date, time or place was updated. Your ticket is still valid.",
+        preheader="The event details were updated. Your ticket is still valid.",
     )
     text = (
         f"Hi {name or 'there'},\n\nThe organiser has changed the details of {event_name}.\n\n"
-        + "".join(f"{label}: {old} -> {new}\n" for label, old, new in changes)
+        + "".join(f"{label}: {old} -> {new}\n" if old else f"{label}: {new}\n" for label, old, new in changes)
         + "\nYour ticket is still valid. You don't need to do anything.\n"
         + (f"\nYour ticket: {ticket_url}" if ticket_url else "")
         + (f"\nEvent details: {event_url}" if event_url else "")

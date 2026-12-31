@@ -11,7 +11,7 @@ from .mailer import send_email
 
 logger = logging.getLogger(__name__)
 
-WATCHED = ('day', 'time_from', 'time_to', 'location')
+WATCHED = ('day', 'time_from', 'time_to', 'location', 'virtual_link')
 
 
 def watched(event):
@@ -20,7 +20,7 @@ def watched(event):
 
 
 def changes_between(before, after, tz=''):
-    """[(label, old, new)] in the words the email uses; empty when none of date, time or place moved."""
+    """[(label, old, new)] in the words the email uses; empty when none of date, time, place or joining link changed."""
     out = []
     if before['day'] != after['day']:
         out.append(('Date', format_event_date(before['day']), format_event_date(after['day'])))
@@ -33,6 +33,8 @@ def changes_between(before, after, tz=''):
         out.append(('Time', span(before), span(after)))
     if (before['location'] or '') != (after['location'] or ''):
         out.append(('Location', before['location'] or 'Not set', after['location'] or 'Not set'))
+    if (before['virtual_link'] or '') != (after['virtual_link'] or ''):
+        out.append(('Join link', '', after['virtual_link'] or 'Removed'))
     return out
 
 

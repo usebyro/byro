@@ -57,6 +57,23 @@ class EventChangedEmailTests(AdminBase):
         self.assertEqual(len(self.recipients()), 3)
         self.assertIn('Yaba -> Lekki Phase 1', self.send.call_args.kwargs['text'])
 
+    def test_a_new_joining_link_emails_holders_only_the_new_link(self):
+        Event.objects.filter(pk=self.event.pk).update(virtual_link='https://meet.example.com/old')
+        r = self.organiser_edits(virtual_link='https://meet.example.com/new')
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(self.recipients(), ['ada@example.com', 'bayo@example.com', 'dup@example.com'])
+        mail = self.send.call_args.kwargs
+        self.assertIn('<a href="https://meet.example.com/new"', mail['html'])
+        self.assertIn('Join link: https://meet.example.com/new', mail['text'])
+        self.assertNotIn('meet.example.com/old', mail['html'] + mail['text'])
+
+    def test_removing_the_link_says_so_and_an_empty_one_is_not_a_change(self):
+        self.organiser_edits(virtual_link='')
+        self.assertEqual(self.recipients(), [])
+        Event.objects.filter(pk=self.event.pk).update(virtual_link='https://meet.example.com/old')
+        self.organiser_edits(virtual_link='')
+        self.assertIn('Join link: Removed', self.send.call_args.kwargs['text'])
+
     def test_other_edits_send_nothing(self):
         self.organiser_edits(name='A better name', description='New words')
         self.send.assert_not_called()
