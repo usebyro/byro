@@ -123,9 +123,14 @@ class OnlineEventTicketTests(PrivateAddressBase):
         with patch('bryo.mailer.send_email') as send:
             send_ticket_confirmation_email(t, 'Ada', 'holder@example.com', self.event)
         mail = send.call_args.kwargs
-        self.assertIn('https://meet.example.com/secret', mail['html'])
+        self.assertIn('<a href="https://meet.example.com/secret"', mail['html'])   # clickable, not plain text
+        self.assertIn('Join link: https://meet.example.com/secret', mail['text'])
         invite = next(a for a in mail['attachments'] if a['filename'] == 'event.ics')
         self.assertIn(b'https://meet.example.com/secret', invite['content'])
+        # The email's Add to calendar button downloads its own file.
+        download = self.client.get(f'/api/tickets/{t.ticket_id}/calendar/')
+        self.assertEqual(download.status_code, 200)
+        self.assertIn(b'https://meet.example.com/secret', download.content)
 
     def test_an_email_for_a_venue_and_online_event_has_both(self):
         t = ticket(self.event, email='holder@example.com')

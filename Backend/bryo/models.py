@@ -588,6 +588,10 @@ class Event(models.Model):
         return self.is_cohost(user)
     
     
+    def where_to_go(self):
+        """The venue, the joining link, or both, for a ticket holder's calendar."""
+        return ' · '.join(filter(None, [self.location, self.virtual_link]))
+
     def can_see_address(self, user):
         """Whether `user` may see where this event is. Always true unless the organiser made it private."""
         return not self.address_private or self.has_ticket_access(user)

@@ -164,13 +164,14 @@ const formatDateForServer = (d) => {
 };
 
 /* ── Attendee questions ──
-   The form offers three kinds. "Multiple choice" is stored as a single-answer
-   choice, or as a pick-several (checkbox) when "Allow several" is on. */
+   "Multiple choice" takes one answer (stored as radio); "Checkboxes" takes several. */
 const QUESTION_KINDS = [
   { id: "choice", label: "Multiple choice" },
+  { id: "checkbox", label: "Checkboxes" },
   { id: "yesno", label: "Yes or no" },
   { id: "textarea", label: "Long answer" },
 ];
+const hasChoices = (q) => q.kind === "choice" || q.kind === "checkbox";
 const QUESTION_SUGGESTIONS = [
   { question: "Any dietary needs?", kind: "choice", options: ["None", "Vegetarian", "Vegan", "Allergies"] },
   { question: "Is this your first time at one of our events?", kind: "yesno", options: [] },
@@ -178,23 +179,22 @@ const QUESTION_SUGGESTIONS = [
 ];
 let questionKey = 0;
 const newQuestion = (over = {}) => ({
-  key: `q_${++questionKey}`, id: null, question: "", kind: "choice", several: false,
+  key: `q_${++questionKey}`, id: null, question: "", kind: "choice",
   options: ["", ""], required: false, ...over,
 });
 const questionFromServer = (q) => ({
   key: `q_${++questionKey}`,
   id: q.id,
   question: q.question,
-  kind: q.question_type === "yesno" ? "yesno" : q.question_type === "textarea" ? "textarea" : "choice",
-  several: q.question_type === "checkbox",
+  kind: ["yesno", "textarea", "checkbox"].includes(q.question_type) ? q.question_type : "choice",
   options: q.question_type === "yesno" || q.question_type === "textarea" || q.question_type === "text" ? ["", ""] : q.options,
   required: q.required,
 });
 const questionToServer = (q) => ({
   ...(q.id ? { id: q.id } : {}),
   question: q.question.trim(),
-  question_type: q.kind === "choice" ? (q.several ? "checkbox" : "radio") : q.kind,
-  options: q.kind === "choice" ? q.options.map((o) => o.trim()).filter(Boolean) : [],
+  question_type: q.kind === "choice" ? "radio" : q.kind,
+  options: hasChoices(q) ? q.options.map((o) => o.trim()).filter(Boolean) : [],
   required: q.required,
 });
 
@@ -445,7 +445,7 @@ export default function EventCreationForm({ editSlug = null, initialData = null,
 
     for (const q of questions) {
       const filled = q.options.map((o) => o.trim()).filter(Boolean);
-      if (!q.question.trim() || (q.kind === "choice" && filled.length < 2)) {
+      if (!q.question.trim() || (hasChoices(q) && filled.length < 2)) {
         setOpen((o) => ({ ...o, details: false, date: false, tiers: false, questions: true }));
         if (!q.question.trim()) toast.error("Question missing", { description: "Write each attendee question, or remove the empty one." });
         else toast.error("Add two choices", { description: `"${q.question.trim()}" needs at least two choices.` });
@@ -483,9 +483,10 @@ export default function EventCreationForm({ editSlug = null, initialData = null,
       category,
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "GMT+01:00",
     };
-    if (inPerson && venue) fields.location = venue;
+    // Sent even when empty, so switching between in person and online clears the one no longer used.
+    fields.location = inPerson ? venue : "";
     fields.address_private = String(addressPrivate);
-    if (online && virtualLink) fields.virtual_link = virtualLink;
+    fields.virtual_link = online ? virtualLink.trim() : "";
     if (description) fields.description = description;
     fields.capacity = capacity.trim(); // empty clears the limit
     fields.max_tickets_per_person = maxPerPerson;
@@ -1282,21 +1283,21 @@ export default function EventCreationForm({ editSlug = null, initialData = null,
                     </button>
                   </div>
 
-                  <div className="p-1 rounded-xl bg-[#F3F6FB] flex gap-0.5" role="group" aria-label="Answer type">
+                  <div className="p-1 rounded-xl bg-[#F3F6FB] grid grid-cols-2 md:grid-cols-4 gap-0.5" role="group" aria-label="Answer type">
                     {QUESTION_KINDS.map((k) => (
                       <button
                         key={k.id}
                         type="button"
                         aria-pressed={q.kind === k.id}
                         onClick={() => updateQuestion(q.key, { kind: k.id })}
-                        className={`flex-1 min-h-[38px] rounded-[9px] text-[13px] md:text-sm font-bold text-[#14161C] ${q.kind === k.id ? "bg-white shadow-[0_2px_8px_rgba(20,22,28,0.10)]" : ""}`}
+                        className={`min-h-[38px] rounded-[9px] text-[13px] md:text-sm font-bold text-[#14161C] ${q.kind === k.id ? "bg-white shadow-[0_2px_8px_rgba(20,22,28,0.10)]" : ""}`}
                       >
                         {k.label}
                       </button>
                     ))}
                   </div>
 
-                  {q.kind === "choice" && (
+                  {hasChoices(q) && (
                     <div className="space-y-2">
                       {q.options.map((opt, oi) => (
                         <div key={oi} className="flex items-center gap-2">
@@ -1326,10 +1327,7 @@ export default function EventCreationForm({ editSlug = null, initialData = null,
                           + Add choice
                         </button>
                       )}
-                      <label className="flex items-center gap-2 text-sm text-[#3B4252]">
-                        <input type="checkbox" checked={q.several} onChange={(e) => updateQuestion(q.key, { several: e.target.checked })} className="w-4 h-4" />
-                        Allow more than one answer
-                      </label>
+                      <p className="text-sm text-[#5B6272]">{q.kind === "checkbox" ? "Attendees can tick more than one." : "Attendees pick one answer."}</p>
                     </div>
                   )}
                   {q.kind === "yesno" && <p className="text-sm text-[#5B6272]">Attendees choose Yes or No.</p>}
